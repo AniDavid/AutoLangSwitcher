@@ -759,7 +759,7 @@ partial class AutoLangSwitcherContext
     {
         { "en", new HashSet<string>(("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh " +
             "ok on or ox pi so to uh um up us we ya ye yo").Split(' ')) },
-        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1".Split(' ')) },
+        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1 \u05D4\u05D9 \u05D9\u05D5".Split(' ')) },
     };
 
     // True or false, or null when there is neither a Windows dictionary nor letter statistics.
@@ -892,6 +892,7 @@ partial class AutoLangSwitcherContext
         if (Speller.Check("en-US", "hello") != null)
             check(IsWord("en-US", "API") == true && IsWord("en-US", "HELLO") == true && IsWord("en-US", "AKUO") == false,
                 "words in capitals: 'API' and 'HELLO' are English, 'AKUO' isn't");
+        check(IsWrongLanguage("vh", LangOf(en), TextOf(KeysOf("vh", en), he), LangOf(he)), "'vh' is caught as the Hebrew greeting hei");
         // Slang missing from the dictionary: once on the never-change list, it's fixed when typed on the wrong keyboard.
         string slang = TextOf(KeysOf("dfdfd", en), he);
         bool fixedBefore = IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he));
