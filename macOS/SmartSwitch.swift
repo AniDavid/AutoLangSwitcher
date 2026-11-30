@@ -772,7 +772,8 @@ final class SmartSwitch {
         }
         check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
         // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
-        if let k = keys("vserver", en), let hServer = text(k, he) {
+        // Needs a Hebrew dictionary: by letter statistics alone, 'server' on the Hebrew keys could be Hebrew.
+        if Spelling.check("he", shalom) == true, let k = keys("vserver", en), let hServer = text(k, he) {
             check(prefixedMeant(k, he, hServer, [en, he])?.0 == String(hServer.prefix(1)) + "server",
                   "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed")
         }

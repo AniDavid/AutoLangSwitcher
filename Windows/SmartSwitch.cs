@@ -962,12 +962,14 @@ partial class AutoLangSwitcherContext
         // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
         string hServer = TextOf(KeysOf("vserver", en), he), hWebserver = TextOf(KeysOf("vwebserver", en), he);
         IntPtr restLayout;
-        check(PrefixedMeant(KeysOf("vserver", en), he, hServer, out restLayout) == hServer.Substring(0, 1) + "server",
-            "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed");
+        // Needs the Hebrew dictionary: by letter statistics alone, 'server' on the Hebrew keys could be Hebrew.
+        if (Speller.Check("he-IL", shalom) == true)
+            check(PrefixedMeant(KeysOf("vserver", en), he, hServer, out restLayout) == hServer.Substring(0, 1) + "server",
+                "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed");
         check(PrefixedMeant(KeysOf("akuo", en), he, shalom, out restLayout) == null &&
               PrefixedMeant(KeysOf("hello", en), en, "hello", out restLayout) == null,
             "Hebrew words and English words are not split into a prefix and a word");
-        if (IsWord("en-US", "webserver") == true)   // depends on the dictionary
+        if (Speller.Check("he-IL", shalom) == true && IsWord("en-US", "webserver") == true)   // depends on the dictionaries
             check(PrefixedMeant(KeysOf("vwebserver", en), he, hWebserver, out restLayout) == hWebserver.Substring(0, 1) + "webserver",
                 "'hwebserver' (the webserver) is fixed too");
         // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
