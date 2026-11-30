@@ -10,8 +10,8 @@ using System.Windows.Forms;
 // saving nothing. Copy them to Windows\Help to put them in the exe (build.bat and the .csproj embed them).
 partial class AutoLangSwitcherContext
 {
-    static readonly string[] TabShots = { "apps", "general", "off" };   // the first three tabs, in order
-    static readonly string[] HelpShots = { "apps", "general", "off", "rules", "tray" };
+    static readonly string[] TabShots = { "apps", "general", "off", "words" };   // the first four tabs, in order
+    static readonly string[] HelpShots = { "apps", "general", "off", "words", "rules", "tray" };
 
     public static void TakeScreenshots(string dir)
     {
@@ -46,6 +46,9 @@ partial class AutoLangSwitcherContext
         both.Lock = en;
         rules["OUTLOOK.EXE"] = both;
         smartOn = true;   // so the General tab shows its options enabled
+        myWords.Add("סבבה");             // sababa
+        myWords.Add("יאללה");       // yalla
+        myWords.Add("אחלה");             // achla
         tray.Icon = normalIcon;
 
         ShowSettings();

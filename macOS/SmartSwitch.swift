@@ -58,6 +58,9 @@ final class SmartSwitch {
     var returnDeadline = Date.distantPast   // a fix made inside the tap after this is dropped
     // Words never to change (lower case): the ones whose fix the user undid, plus any the user added.
     var keepWords = Set<String>()
+    // The user's own dictionary (lower case): real words the system dictionary doesn't know (slang, names). They
+    // are left alone, and fixed when typed on the wrong keyboard.
+    static var myWords = Set<String>()
     // Apps where smart switch stays off (bundle ids, lower case; "prefix*" matches a family). Code editors
     // and terminals by default: there, keys may be commands (Vim), auto-complete changes the text, and
     // Return runs things.
@@ -81,6 +84,7 @@ final class SmartSwitch {
         auto = UserDefaults.standard.bool(forKey: "smartSwitchAuto")
         fixKey = min(max(UserDefaults.standard.integer(forKey: "smartSwitchKey"), 0), Self.fixKeys.count - 1)
         keepWords = Set(UserDefaults.standard.stringArray(forKey: "smartSwitchNeverChange") ?? [])
+        Self.myWords = Set(UserDefaults.standard.stringArray(forKey: "smartSwitchMyWords") ?? [])
         offApps = Set((UserDefaults.standard.stringArray(forKey: "smartSwitchOffApps") ?? Self.defaultOffApps).map { $0.lowercased() })
         if on { start() }
     }
@@ -95,6 +99,13 @@ final class SmartSwitch {
         UserDefaults.standard.set(on, forKey: "smartSwitch")
         UserDefaults.standard.set(auto, forKey: "smartSwitchAuto")
         UserDefaults.standard.set(fixKey, forKey: "smartSwitchKey")
+    }
+
+    var myWordsText: String { Self.myWords.sorted().joined(separator: "\n") }
+
+    func setMyWords(_ text: String) {
+        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
+        UserDefaults.standard.set(Self.myWords.sorted(), forKey: "smartSwitchMyWords")
     }
 
     // The never-change list as text, one word per line.
@@ -396,6 +407,29 @@ final class SmartSwitch {
             return false
         }
         }
+        // "hwebserver" (the webserver), "serverim" (servers): an English word with a Hebrew prefix or ending,
+        // all typed on the Hebrew keyboard.
+        if let cur = Self.text(current.keys, layout), !isKept(cur),
+           let found = Self.gluedMeant(current.keys, layout, cur, layouts) {
+            let (fixed, other) = found
+            let name = InputSources.name(other.id)
+            app.log("smart switch \(app.currentApp ?? "?"): word with a prefix or ending looked like \(name)" +
+                    (auto ? ", fixed" : ", suggested (\(fixKeyName))"))
+            fixBack = cur + ender
+            fixErase = fixBack.count
+            fixPid = pid
+            fixSource = layout.id   // the prefix's language stays
+            fixBackSource = layout.id
+            fixIsUndo = false
+            fixForced = false
+            fixOpenEnd = ender.count == 1 && ender != " " && thenReturn == nil
+            if auto {
+                setFix(fixed + ender)
+                return applyFix(thenReturn: thenReturn)
+            }
+            setFix(fixed + ender, hint: "Fix \u{2192} \(name): \(fixKeyName)")
+            return false
+        }
         // "akuo,": on a Hebrew/English Mac the comma key is also a Hebrew letter, so it went into the
         // word. Try again with it as punctuation.
         if current.keys.count > 1, let last = current.keys.last, let c = Self.char(last, layout),
@@ -571,6 +605,37 @@ final class SmartSwitch {
         String(lang.prefix { $0 != "-" && $0 != "_" })
     }
 
+    // Letters a language glues to the front of a word: Hebrew's and, the, in, as, to, from, that.
+    static let prefixLetters: [String: Set<Character>] = ["he": Set("\u{05D5}\u{05D4}\u{05D1}\u{05DB}\u{05DC}\u{05DE}\u{05E9}")]
+
+    // Endings a language glues to the end of a word: Hebrew's plurals -im and -ot.
+    static let suffixEndings: [String: [String]] = ["he": ["\u{05D9}\u{05DD}", "\u{05D5}\u{05EA}"]]
+
+    // A word of another language typed on this keyboard with this language's prefix letters (up to 3) and/or
+    // ending glued on ("hwebserver", "serverim"): the prefix and ending as typed, the middle as meant, and the
+    // middle's layout, if the middle is a real word and the whole isn't. Otherwise nil.
+    static func gluedMeant(_ keys: [KeyStroke], _ layout: KeyLayout, _ typed: String,
+                           _ layouts: [KeyLayout]) -> (String, KeyLayout)? {
+        let two = twoLetter(layout.lang)
+        guard let prefixes = prefixLetters[two], isWord(layout.lang, typed) != true else { return nil }
+        let chars = Array(typed)
+        guard chars.count == keys.count else { return nil }
+        for p in 0...3 {
+            if p > 0 && (p > chars.count || !prefixes.contains(chars[p - 1])) { break }
+            for s in [""] + (suffixEndings[two] ?? []) {
+                let len = keys.count - p - s.count
+                if (p == 0 && s.isEmpty) || len < 3 || !typed.hasSuffix(s) { continue }
+                for other in layouts where twoLetter(other.lang) != two {
+                    if let meant = text(Array(keys[p..<p + len]), other),
+                       isWrongLanguage(String(chars[p..<p + len]), layout.lang, meant, other.lang) {
+                        return (String(chars[..<p]) + meant + s, other)
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
     // MARK: Deciding (the same rules as Windows/SmartSwitch.cs)
 
     // A run of words, current word last, as typed and as the same keys give in another layout.
@@ -609,6 +674,7 @@ final class SmartSwitch {
         if isWord(otherLang, meant) != true { return .no }
         guard let here = isWord(lang, bare) else { return .no }
         if here { return .ambiguous }
+        if myWords.contains(meant.lowercased()) { return .clear }   // the user's own word: letter statistics don't get a say
         // Second opinion: a typed word that still looks normal for its language is probably a name or
         // slang missing from the dictionary, so leave it alone. (Not for 1-2 letters.)
         let a = twoLetter(lang), b = twoLetter(otherLang)
@@ -634,14 +700,14 @@ final class SmartSwitch {
     // Longer words go to the dictionary.
     static let shortWords: [String: Set<String>] = [
         "en": words("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh ok on or ox pi so to uh um up us we ya ye yo"),
-        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1}"),
+        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1} \u{05D4}\u{05D9} \u{05D9}\u{05D5}"),
     ]
 
     // True or false, or nil when there is neither a macOS dictionary nor letter statistics.
     static func isWord(_ lang: String, _ w: String) -> Bool? {
         if w.isEmpty || !w.allSatisfy({ $0.isLetter }) { return false }
         let lower = w.lowercased()
-        if abbreviations.contains(lower) { return true }
+        if abbreviations.contains(lower) || myWords.contains(lower) { return true }
         let two = twoLetter(lang)
         if let short = shortWords[two], w.count <= 2 { return short.contains(lower) }
         // A word in capitals ("AKUO", typed with Caps Lock on) is checked in lower case, as spell checkers may accept
@@ -711,6 +777,34 @@ final class SmartSwitch {
         check(isWrongLanguage(typedOn("i", en, he) ?? "", he.lang, "i", en.lang), "'i' typed on the Hebrew keyboard is caught")
         for w in ["hello", "api", "london", "json", "cmd"] {
             check(!isWrongLanguage(w, en.lang, typedOn(w, en, he), he.lang), "'\(w)' is left alone")
+        }
+        check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
+        // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
+        // Given the keys as on the English keyboard.
+        func glued(_ k: String) -> String? {
+            guard let ks = keys(k, en), let t = text(ks, he) else { return nil }
+            return gluedMeant(ks, he, t, [en, he])?.0
+        }
+        let hei = "\u{05D4}", im = "\u{05D9}\u{05DD}"
+        // Needs a Hebrew dictionary: by letter statistics alone, 'server' on the Hebrew keys could be Hebrew.
+        if Spelling.check("he", shalom) == true {
+            check(glued("vserver") == hei + "server", "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed")
+            check(glued("serverho") == "server" + im, "'serverim' (servers): the ending stays, 'server' is fixed")
+            check(glued("vserverho") == hei + "server" + im, "'hserverim' (the servers): prefix and ending stay")
+        }
+        if let h = keys("hello", en) {
+            check(glued("akuo") == nil && gluedMeant(h, en, "hello", [en, he]) == nil,
+                  "Hebrew words and English words are not split into a prefix, word and ending")
+        }
+        let split = LetterStats.tables["he"]!.samples.filter { w in keys(w, he).map { gluedMeant($0, he, w, [en, he]) != nil } ?? false }
+        check(split.isEmpty, "common Hebrew words are left whole" + (split.isEmpty ? "" : ": split " + split.joined(separator: " ")))
+        // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
+        if let slang = typedOn("dfdfd", en, he) {
+            let fixedBefore = isWrongLanguage("dfdfd", en.lang, slang, he.lang)
+            myWords.insert(slang)
+            check(!fixedBefore && isWrongLanguage("dfdfd", en.lang, slang, he.lang) && !isWrongLanguage(slang, he.lang, "dfdfd", en.lang),
+                  "a made-up Hebrew word in My words is fixed when typed on the English keyboard")
+            myWords.remove(slang)
         }
         func runCheck(_ text: String, _ expected: Int?, _ what: String) {
             let typed = text.split(separator: " ").map(String.init)

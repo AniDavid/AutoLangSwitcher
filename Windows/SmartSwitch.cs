@@ -41,6 +41,10 @@ partial class AutoLangSwitcherContext
     };
 
     static readonly string KeepFile = Path.Combine(DataDir, "never-change.txt");
+    static readonly string MyWordsFile = Path.Combine(DataDir, "my-words.txt");
+    // The user's own dictionary: real words the system dictionary doesn't know (slang, names). They are left alone,
+    // and fixed when typed on the wrong keyboard.
+    static readonly HashSet<string> myWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     // Programs where smart switch stays off (exe names). Code editors and terminals by default: there,
     // keys may be commands (Vim), auto-complete changes the text, and Enter runs things.
     static readonly string OffFile = Path.Combine(DataDir, "smart-switch-off.txt");
@@ -109,6 +113,11 @@ partial class AutoLangSwitcherContext
         catch (Exception ex) { Log("could not read the never-change list: " + ex.Message); }
         try
         {
+            if (File.Exists(MyWordsFile)) SetMyWords(File.ReadAllText(MyWordsFile, Encoding.UTF8), false);
+        }
+        catch (Exception ex) { Log("could not read My words: " + ex.Message); }
+        try
+        {
             if (File.Exists(OffFile)) SetOffApps(File.ReadAllText(OffFile, Encoding.UTF8), false);
             else foreach (string exe in DefaultOffApps) offApps.Add(exe);
         }
@@ -139,11 +148,28 @@ partial class AutoLangSwitcherContext
     }
 
     // The never-change list as text, one word per line.
-    string KeepWordsText()
+    string KeepWordsText() { return WordsText(keepWords); }
+
+    static string WordsText(IEnumerable<string> set)
     {
-        List<string> words = new List<string>(keepWords);
+        List<string> words = new List<string>(set);
         words.Sort(StringComparer.OrdinalIgnoreCase);
         return string.Join("\r\n", words.ToArray());
+    }
+
+    // Replaces the user's own dictionary with the words in `text`.
+    void SetMyWords(string text, bool save)
+    {
+        myWords.Clear();
+        foreach (string w in text.Split(new char[] { ' ', ',', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            myWords.Add(w);
+        if (!save) return;
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            File.WriteAllText(MyWordsFile, WordsText(myWords) + "\r\n", new UTF8Encoding(false));
+        }
+        catch (Exception ex) { Log("could not save My words: " + ex.Message); }
     }
 
     // Replaces the list with the words in `text` (separated by spaces, commas or new lines).
@@ -542,6 +568,18 @@ partial class AutoLangSwitcherContext
                 "Typed in the wrong language? Press " + FixKeyName + " to change the last " + what + " to " +
                 Win32.LayoutName(other) + (capsOff ? " and turn Caps Lock off." : "."), false);
         }
+        // "hwebserver" (the webserver), "serverim" (servers): an English word with a Hebrew prefix or ending,
+        // all typed on the Hebrew keyboard.
+        IntPtr restLayout = IntPtr.Zero;
+        string glued = cur == null || IsKept(cur) ? null : GluedMeant(current.Keys, layout, cur, out restLayout);
+        if (glued != null)
+        {
+            Log("smart switch " + curExe + ": word with a prefix or ending looked like " + Win32.LayoutName(restLayout) +
+                (smartAuto ? ", fixed" : ", suggested (" + FixKeyName + ")"));
+            return OfferFix(glued + ender, cur + ender, layout, layout, hwnd, ender, thenKey, false,
+                "Typed in the wrong language? Press " + FixKeyName + " to change the word to " +
+                Win32.LayoutName(restLayout) + ", keeping its prefix or ending.", false);
+        }
         // "akuo,": on a Hebrew/English PC the comma key is also the Hebrew letter tav, so it went into
         // the word. Try again with it as punctuation.
         Stroke[] k = current.Keys;
@@ -670,6 +708,53 @@ partial class AutoLangSwitcherContext
         return IsWord(lang, plain) == true && IsWord(lang, typed) != true ? plain : null;
     }
 
+    // Letters a language glues to the front of a word: Hebrew's and, the, in, as, to, from, that.
+    static readonly Dictionary<string, string> PrefixLetters = new Dictionary<string, string>
+    {
+        { "he", "והבכלמש" },
+    };
+
+    // Endings a language glues to the end of a word: Hebrew's plurals -im and -ot.
+    static readonly Dictionary<string, string[]> SuffixEndings = new Dictionary<string, string[]>
+    {
+        { "he", new string[] { "ים", "ות" } },
+    };
+
+    // A word of another language typed on this keyboard with this language's prefix letters (up to 3) and/or
+    // ending glued on ("hwebserver", "serverim"): the prefix and ending as typed, the middle as meant, if the
+    // middle is a real word and the whole isn't. Otherwise null.
+    static string GluedMeant(Stroke[] keys, IntPtr layout, string typed, out IntPtr restLayout)
+    {
+        restLayout = IntPtr.Zero;
+        string lang = LangOf(layout), two = TwoLetter(lang), prefixes;
+        if (!PrefixLetters.TryGetValue(two, out prefixes) || keys.Length != typed.Length || IsWord(lang, typed) == true) return null;
+        List<string> suffixes = new List<string>();
+        suffixes.Add("");
+        string[] endings;
+        if (SuffixEndings.TryGetValue(two, out endings)) suffixes.AddRange(endings);
+        for (int p = 0; p <= 3; p++)
+        {
+            if (p > 0 && (p > typed.Length || prefixes.IndexOf(typed[p - 1]) < 0)) break;
+            foreach (string s in suffixes)
+            {
+                int len = keys.Length - p - s.Length;
+                if ((p == 0 && s.Length == 0) || len < 3 || !typed.EndsWith(s, StringComparison.Ordinal)) continue;
+                Stroke[] middle = new Stroke[len];
+                Array.Copy(keys, p, middle, 0, len);
+                foreach (IntPtr other in Win32.Layouts())
+                {
+                    string olang = LangOf(other);
+                    if (TwoLetter(olang) == two) continue;
+                    string meant = TextOf(middle, other);
+                    if (!IsWrongLanguage(typed.Substring(p, len), lang, meant, olang)) continue;
+                    restLayout = other;
+                    return typed.Substring(0, p) + meant + s;
+                }
+            }
+        }
+        return null;
+    }
+
     static Stroke[] WithoutCaps(Stroke[] keys)
     {
         Stroke[] plain = (Stroke[])keys.Clone();
@@ -734,6 +819,7 @@ partial class AutoLangSwitcherContext
         bool? here = IsWord(lang, bare);
         if (here == true) return Ambiguous;
         if (here == null) return No;
+        if (myWords.Contains(meant)) return Clear;   // the user's own word: letter statistics don't get a say
         // Second opinion: a typed word that still looks normal for its language is probably a name
         // or slang missing from the dictionary, so leave it alone.
         // (Not for 1-2 letters, where letter statistics say little.)
@@ -757,7 +843,7 @@ partial class AutoLangSwitcherContext
     {
         { "en", new HashSet<string>(("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh " +
             "ok on or ox pi so to uh um up us we ya ye yo").Split(' ')) },
-        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1".Split(' ')) },
+        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1 \u05D4\u05D9 \u05D9\u05D5".Split(' ')) },
     };
 
     // True or false, or null when there is neither a Windows dictionary nor letter statistics.
@@ -765,7 +851,7 @@ partial class AutoLangSwitcherContext
     {
         if (w.Length == 0) return false;
         foreach (char c in w) if (!char.IsLetter(c)) return false;
-        if (Abbreviations.Contains(w.ToLowerInvariant())) return true;
+        if (Abbreviations.Contains(w.ToLowerInvariant()) || myWords.Contains(w)) return true;
         HashSet<string> shortWords;
         if (ShortWords.TryGetValue(TwoLetter(lang), out shortWords) && w.Length <= MaxLength(shortWords))
             return shortWords.Contains(w.ToLowerInvariant());
@@ -890,6 +976,41 @@ partial class AutoLangSwitcherContext
         if (Speller.Check("en-US", "hello") != null)
             check(IsWord("en-US", "API") == true && IsWord("en-US", "HELLO") == true && IsWord("en-US", "AKUO") == false,
                 "words in capitals: 'API' and 'HELLO' are English, 'AKUO' isn't");
+        check(IsWrongLanguage("vh", LangOf(en), TextOf(KeysOf("vh", en), he), LangOf(he)), "'vh' is caught as the Hebrew greeting hei");
+        // An English word with a Hebrew prefix or ending, all typed on the Hebrew keyboard: only the English part changes.
+        // Given the keys as on the English keyboard.
+        Func<string, string> glued = delegate(string keys)
+        {
+            IntPtr ignored;
+            return GluedMeant(KeysOf(keys, en), he, TextOf(KeysOf(keys, en), he), out ignored);
+        };
+        string hei = "ה", im = "ים";
+        // Needs the Hebrew dictionary: by letter statistics alone, 'server' on the Hebrew keys could be Hebrew.
+        if (Speller.Check("he-IL", shalom) == true)
+        {
+            check(glued("vserver") == hei + "server", "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed");
+            check(glued("serverho") == "server" + im, "'serverim' (servers): the ending stays, 'server' is fixed");
+            check(glued("vserverho") == hei + "server" + im, "'hserverim' (the servers): prefix and ending stay");
+            if (IsWord("en-US", "webserver") == true)
+                check(glued("vwebserver") == hei + "webserver", "'hwebserver' (the webserver) is fixed too");
+        }
+        IntPtr restLayout;
+        check(glued("akuo") == null && GluedMeant(KeysOf("hello", en), en, "hello", out restLayout) == null,
+            "Hebrew words and English words are not split into a prefix, word and ending");
+        List<string> split = new List<string>();
+        foreach (string w in LetterStats.Samples("he"))
+        {
+            Stroke[] keys = KeysOf(w, he);
+            if (keys != null && GluedMeant(keys, he, w, out restLayout) != null) split.Add(w);
+        }
+        check(split.Count == 0, "common Hebrew words are left whole" + (split.Count > 0 ? ": split " + string.Join(" ", split.ToArray()) : ""));
+        // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
+        string slang = TextOf(KeysOf("dfdfd", en), he);
+        bool fixedBefore = IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he));
+        myWords.Add(slang);
+        check(!fixedBefore && IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he)) && !IsWrongLanguage(slang, LangOf(he), "dfdfd", LangOf(en)),
+            "a made-up Hebrew word in My words is fixed when typed on the English keyboard");
+        myWords.Remove(slang);
         CrossCheck(o, check, "he", he, en);
         CrossCheck(o, check, "en", en, he);
         return fails;
