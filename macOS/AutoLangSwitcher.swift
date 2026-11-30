@@ -473,6 +473,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         tabs.addTabViewItem(tabItem("Apps", appsTab()))
         tabs.addTabViewItem(tabItem("General", generalTab()))
         tabs.addTabViewItem(tabItem("Smart switch off", offAppsTab()))
+        tabs.addTabViewItem(tabItem("Words", wordsTab()))
         tabs.addTabViewItem(tabItem("Saved list", savedListTab()))
         tabs.addTabViewItem(tabItem("Log", logTab()))
         tabs.addTabViewItem(tabItem("Help", helpTab()))
@@ -676,7 +677,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         loginBox = login
         let smartOn = NSButton(checkboxWithTitle: "Smart Keyboard Auto Switch: fix words typed in the wrong input source",
                                target: self, action: #selector(smartChanged(_:)))
-        let note = NSTextField(wrappingLabelWithString: "Reads your typing to check each finished word. Nothing is saved or sent, except the lists below. " +
+        let note = NSTextField(wrappingLabelWithString: "Reads your typing to check each finished word. Nothing is saved or sent, except the word lists on the Words tab. " +
                                "Needs the Accessibility permission.")
         note.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
@@ -697,34 +698,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         smartKeyPopup = keyPopup
         let keyRow = NSStackView(views: [NSTextField(labelWithString: "Fix key:"), keyPopup,
                                          NSTextField(labelWithString: "(also undoes a fix, or changes the last word)")])
-        // Two word lists side by side: never change (as typed), and My words (real words the dictionary lacks).
-        func wordList(_ label: String) -> (NSStackView, NSTextView) {
-            let title = NSTextField(wrappingLabelWithString: label)
-            title.preferredMaxLayoutWidth = 220
-            let (scroll, text) = makeTextView()
-            text.isEditable = true
-            scroll.borderType = .bezelBorder
-            scroll.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalToConstant: 220),
-                                         scroll.heightAnchor.constraint(equalToConstant: 70)])
-            let column = NSStackView(views: [title, scroll])
-            column.orientation = .vertical
-            column.alignment = .leading
-            column.distribution = .gravityAreas
-            column.setHuggingPriority(.required, for: .vertical)
-            return (column, text)
-        }
-        let (keepColumn, keepText) = wordList("Never change these words (as typed; words you undo are added here):")
-        keepView = keepText
-        showKeepWords()
-        let (myColumn, myText) = wordList("My words: slang and names the dictionary doesn't know, fixed when typed on the wrong keyboard:")
-        myWordsView = myText
-        myText.string = smart.myWordsText
-        let lists = NSStackView(views: [keepColumn, myColumn])
-        lists.alignment = .bottom
-        lists.spacing = 16
-        let saveKeep = NSButton(title: "Save lists", target: self, action: #selector(saveKeepWords))
-        let smartGroup = NSStackView(views: [note, suggest, auto, keyRow, lists, saveKeep])
+        let smartGroup = NSStackView(views: [note, suggest, auto, keyRow])
         smartGroup.orientation = .vertical
         smartGroup.alignment = .leading
         smartGroup.spacing = 6
@@ -775,6 +749,45 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     }
 
     // MARK: Smart switch off tab
+
+    // MARK: Words tab: My words (real words the dictionary lacks) above the never-change list (as typed)
+
+    func wordsTab() -> NSView {
+        func wordList(_ label: String) -> (NSTextField, NSScrollView, NSTextView) {
+            let title = NSTextField(wrappingLabelWithString: label)
+            title.preferredMaxLayoutWidth = 480
+            let (scroll, text) = makeTextView()
+            text.isEditable = true
+            scroll.borderType = .bezelBorder
+            scroll.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalToConstant: 480),
+                                         scroll.heightAnchor.constraint(equalToConstant: 100)])
+            return (title, scroll, text)
+        }
+        let (myTitle, myScroll, myText) = wordList("My words: slang, names and other real words the dictionary doesn't know. " +
+                                                   "They are left alone, and fixed when typed on the wrong keyboard. One per line.")
+        myWordsView = myText
+        myText.string = smart.myWordsText
+        let (keepTitle, keepScroll, keepText) = wordList("Never change these words, written as they come out when typed. " +
+                                                         "A word goes here when you undo its fix.")
+        keepView = keepText
+        showKeepWords()
+        let save = NSButton(title: "Save lists", target: self, action: #selector(saveKeepWords))
+        let stack = NSStackView(views: [myTitle, myScroll, keepTitle, keepScroll, save])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.setCustomSpacing(16, after: myScroll)
+        updateSmartControls()
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 360))
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        v.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: v.topAnchor, constant: 16),
+            stack.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 16),
+        ])
+        return v
+    }
 
     func offAppsTab() -> NSView {
         let (scroll, text) = makeTextView()
@@ -908,7 +921,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         return page
     }
 
-    static let shotNames = ["apps", "general", "off"]   // the first three tabs, in order
+    static let shotNames = ["apps", "general", "off", "words"]   // the first four tabs, in order
 
     // AutoLangSwitcher --screenshots <folder>: saves the first three Settings tabs as help-<name>.png,
     // using example apps (not yours). Nothing is loaded or saved.
@@ -1024,7 +1037,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another in General) does three things:</p>
         <ul>
         <li>Fixes a suggested word.</li>
-        <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list.</li>
+        <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list on the <b>Words</b> tab.</li>
         <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
         your other keyboard language. Press it again to put it back.</li>
         </ul>
@@ -1034,7 +1047,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <span class='he'>&#x5D2;&#x5DD; &#x5E9;&#x5DC;&#x5D5;&#x5DD;</span>, while <code>I went to akuo</code> keeps its English <code>to</code>.</li>
         <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into macOS, plus letter
         statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
-        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the General tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
+        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
         <li>An English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
         <li>It stays off in code editors and terminals (VS Code, Xcode, JetBrains IDEs, Terminal, iTerm and others), where keys can be commands
         and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart</b> on the <b>Apps</b> tab.</li>
@@ -1042,6 +1055,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         read the keys and to retype the word. After you rebuild the app, macOS may ask again: remove the old entry and allow the new one.</li>
         </ul>
         {IMG:off}
+        {IMG:words}
         <p class='note'><b>Privacy:</b> the letters of the current word stay in memory only until you finish it. Nothing is logged or sent, and only
         the never-change list and My words are saved. Password fields are never read (macOS hides them from all apps). While the feature is off,
         AutoLangSwitcher doesn't read your typing at all.</p>

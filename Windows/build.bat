@@ -14,7 +14,7 @@ if not exist "%CSC%" (
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     /resource:Help\help-apps.png,help-apps.png /resource:Help\help-general.png,help-general.png ^
     /resource:Help\help-off.png,help-off.png /resource:Help\help-rules.png,help-rules.png ^
-    /resource:Help\help-tray.png,help-tray.png ^
+    /resource:Help\help-tray.png,help-tray.png /resource:Help\help-words.png,help-words.png ^
     *.cs
 
 if errorlevel 1 (

@@ -303,7 +303,7 @@ partial class AutoLangSwitcherContext
         smartNote.AutoSize = true;
         smartNote.Margin = new Padding(20, 0, 3, 3);
         smartNote.ForeColor = SystemColors.GrayText;
-        smartNote.Text = "Reads your typing to check each finished word. Nothing is saved or sent, except the lists below.";
+        smartNote.Text = "Reads your typing to check each finished word. Nothing is saved or sent, except the word lists on the Words tab.";
         RadioButton suggestRadio = new RadioButton();
         suggestRadio.Text = "Only suggest (press the fix key to fix the word)";
         suggestRadio.AutoSize = true;
@@ -327,38 +327,42 @@ partial class AutoLangSwitcherContext
         keyBox.SelectedIndex = fixKey;
         keyRow.Controls.Add(keyLabel);
         keyRow.Controls.Add(keyBox);
-        // Two word lists side by side: never change (as typed), and My words (real words the dictionary lacks).
+        // The Words tab: My words (real words the dictionary lacks) above the never-change list (as typed).
         TableLayoutPanel wordLists = new TableLayoutPanel();
-        wordLists.ColumnCount = 2;
-        wordLists.RowCount = 2;
-        wordLists.AutoSize = true;
-        wordLists.Margin = new Padding(20, 8, 3, 3);
-        Label keepLabel = new Label();
-        keepLabel.AutoSize = true;
-        keepLabel.MaximumSize = new Size(270, 0);
-        keepLabel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
-        keepLabel.Text = "Never change these words (as typed; words you undo are added here):";
-        TextBox keepBox = new TextBox();
-        keepBox.Multiline = true;
-        keepBox.ScrollBars = ScrollBars.Vertical;
-        keepBox.Size = new Size(270, 70);
-        keepBox.Text = KeepWordsText();
+        wordLists.Dock = DockStyle.Fill;
+        wordLists.ColumnCount = 1;
+        wordLists.RowCount = 4;
+        wordLists.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        wordLists.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        wordLists.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        wordLists.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        wordLists.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         Label myLabel = new Label();
         myLabel.AutoSize = true;
-        myLabel.MaximumSize = new Size(270, 0);
-        myLabel.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
-        myLabel.Text = "My words: slang and names the dictionary doesn't know, fixed when typed on the wrong keyboard:";
+        myLabel.MaximumSize = new Size(580, 0);
+        myLabel.Text = "My words: slang, names and other real words the dictionary doesn't know. They are left alone, " +
+            "and fixed when typed on the wrong keyboard. One per line.";
         TextBox myBox = new TextBox();
         myBox.Multiline = true;
         myBox.ScrollBars = ScrollBars.Vertical;
-        myBox.Size = new Size(270, 70);
+        myBox.Dock = DockStyle.Fill;
         myBox.Text = WordsText(myWords);
         myBox.Leave += delegate { SetMyWords(myBox.Text, true); myBox.Text = WordsText(myWords); };
         form.FormClosing += delegate { SetMyWords(myBox.Text, true); };
-        wordLists.Controls.Add(keepLabel, 0, 0);
-        wordLists.Controls.Add(myLabel, 1, 0);
-        wordLists.Controls.Add(keepBox, 0, 1);
-        wordLists.Controls.Add(myBox, 1, 1);
+        Label keepLabel = new Label();
+        keepLabel.AutoSize = true;
+        keepLabel.MaximumSize = new Size(580, 0);
+        keepLabel.Margin = new Padding(3, 12, 3, 3);
+        keepLabel.Text = "Never change these words, written as they come out when typed. A word goes here when you undo its fix.";
+        TextBox keepBox = new TextBox();
+        keepBox.Multiline = true;
+        keepBox.ScrollBars = ScrollBars.Vertical;
+        keepBox.Dock = DockStyle.Fill;
+        keepBox.Text = KeepWordsText();
+        wordLists.Controls.Add(myLabel, 0, 0);
+        wordLists.Controls.Add(myBox, 0, 1);
+        wordLists.Controls.Add(keepLabel, 0, 2);
+        wordLists.Controls.Add(keepBox, 0, 3);
         // The words the box was filled with: an undo while the window is open adds words that the box
         // doesn't show, and saving the box must not drop them.
         HashSet<string> keepShown = new HashSet<string>(keepWords, StringComparer.OrdinalIgnoreCase);
@@ -388,7 +392,6 @@ partial class AutoLangSwitcherContext
         general.Controls.Add(suggestRadio);
         general.Controls.Add(autoRadio);
         general.Controls.Add(keyRow);
-        general.Controls.Add(wordLists);
         Label status = new Label();
         status.AutoSize = true;
         status.Margin = new Padding(3, 16, 3, 3);
@@ -498,7 +501,8 @@ partial class AutoLangSwitcherContext
         };
         TabPage helpTab = MakeTab("Help", help, null);
 
-        tabs.TabPages.AddRange(new TabPage[] { appsTab, generalTab, offTab, fileTab, logTab, helpTab });
+        TabPage wordsTab = MakeTab("Words", wordLists, null);
+        tabs.TabPages.AddRange(new TabPage[] { appsTab, generalTab, offTab, wordsTab, fileTab, logTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
         tabs.SelectedIndexChanged += delegate
         {
@@ -618,7 +622,7 @@ so a chat message is sent already fixed. <kbd>Shift</kbd>+<kbd>Enter</kbd> (a ne
 <p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another on the General tab) does three things:</p>
 <ul>
 <li>Fixes a suggested word.</li>
-<li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list.</li>
+<li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list on the <b>Words</b> tab.</li>
 <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
 your other keyboard language. Press it again to put it back.</li>
 </ul>
@@ -631,12 +635,13 @@ by the words around them: <span class='ex'><code>do akuo</code> becomes <span cl
 <li>Typed <code>hELLO</code> because Caps Lock was on by mistake? It is fixed to <code>Hello</code> and Caps Lock is turned off.</li>
 <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into Windows,
 plus letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
-<li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the General tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
+<li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
 <li>An English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
 <li>It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Windows Terminal, PowerShell, cmd and others),
 where keys can be commands and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart switch</b> on the <b>Apps</b> tab.</li>
 </ul>
 {IMG:off}
+{IMG:words}
 <div class='note'><b>Privacy:</b> to do this it has to read your typing. The letters of the current word stay in memory only until you finish it:
 nothing is logged or sent, and only the never-change list and My words are saved. Password boxes are skipped where Windows can tell they are
 password boxes. While the feature is off, your typing isn't read at all.</div>
