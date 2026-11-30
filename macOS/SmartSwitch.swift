@@ -57,10 +57,10 @@ final class SmartSwitch {
     var fixUntil = Date.distantPast
     var returnDeadline = Date.distantPast   // a fix made inside the tap after this is dropped
     // Words never to change (lower case): the ones whose fix the user undid, plus any the user added.
-    // They also count as real words (slang and names missing from the dictionary), so they are fixed when typed
-    // on the wrong keyboard.
-    var keepWords = Set<String>() { didSet { Self.userWords = keepWords } }
-    static var userWords = Set<String>()
+    var keepWords = Set<String>()
+    // The user's own dictionary (lower case): real words the system dictionary doesn't know (slang, names). They
+    // are left alone, and fixed when typed on the wrong keyboard.
+    static var myWords = Set<String>()
     // Apps where smart switch stays off (bundle ids, lower case; "prefix*" matches a family). Code editors
     // and terminals by default: there, keys may be commands (Vim), auto-complete changes the text, and
     // Return runs things.
@@ -84,6 +84,7 @@ final class SmartSwitch {
         auto = UserDefaults.standard.bool(forKey: "smartSwitchAuto")
         fixKey = min(max(UserDefaults.standard.integer(forKey: "smartSwitchKey"), 0), Self.fixKeys.count - 1)
         keepWords = Set(UserDefaults.standard.stringArray(forKey: "smartSwitchNeverChange") ?? [])
+        Self.myWords = Set(UserDefaults.standard.stringArray(forKey: "smartSwitchMyWords") ?? [])
         offApps = Set((UserDefaults.standard.stringArray(forKey: "smartSwitchOffApps") ?? Self.defaultOffApps).map { $0.lowercased() })
         if on { start() }
     }
@@ -98,6 +99,13 @@ final class SmartSwitch {
         UserDefaults.standard.set(on, forKey: "smartSwitch")
         UserDefaults.standard.set(auto, forKey: "smartSwitchAuto")
         UserDefaults.standard.set(fixKey, forKey: "smartSwitchKey")
+    }
+
+    var myWordsText: String { Self.myWords.sorted().joined(separator: "\n") }
+
+    func setMyWords(_ text: String) {
+        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
+        UserDefaults.standard.set(Self.myWords.sorted(), forKey: "smartSwitchMyWords")
     }
 
     // The never-change list as text, one word per line.
@@ -612,7 +620,7 @@ final class SmartSwitch {
         if isWord(otherLang, meant) != true { return .no }
         guard let here = isWord(lang, bare) else { return .no }
         if here { return .ambiguous }
-        if userWords.contains(meant.lowercased()) { return .clear }   // the user's own word: letter statistics don't get a say
+        if myWords.contains(meant.lowercased()) { return .clear }   // the user's own word: letter statistics don't get a say
         // Second opinion: a typed word that still looks normal for its language is probably a name or
         // slang missing from the dictionary, so leave it alone. (Not for 1-2 letters.)
         let a = twoLetter(lang), b = twoLetter(otherLang)
@@ -645,7 +653,7 @@ final class SmartSwitch {
     static func isWord(_ lang: String, _ w: String) -> Bool? {
         if w.isEmpty || !w.allSatisfy({ $0.isLetter }) { return false }
         let lower = w.lowercased()
-        if abbreviations.contains(lower) || userWords.contains(lower) { return true }
+        if abbreviations.contains(lower) || myWords.contains(lower) { return true }
         let two = twoLetter(lang)
         if let short = shortWords[two], w.count <= 2 { return short.contains(lower) }
         // A word in capitals ("AKUO", typed with Caps Lock on) is checked in lower case, as spell checkers may accept
@@ -717,13 +725,13 @@ final class SmartSwitch {
             check(!isWrongLanguage(w, en.lang, typedOn(w, en, he), he.lang), "'\(w)' is left alone")
         }
         check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
-        // Slang missing from the dictionary: once on the never-change list, it's fixed when typed on the wrong keyboard.
+        // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
         if let slang = typedOn("dfdfd", en, he) {
             let fixedBefore = isWrongLanguage("dfdfd", en.lang, slang, he.lang)
-            userWords.insert(slang)
+            myWords.insert(slang)
             check(!fixedBefore && isWrongLanguage("dfdfd", en.lang, slang, he.lang) && !isWrongLanguage(slang, he.lang, "dfdfd", en.lang),
-                  "a made-up Hebrew word on the never-change list is fixed when typed on the English keyboard")
-            userWords.remove(slang)
+                  "a made-up Hebrew word in My words is fixed when typed on the English keyboard")
+            myWords.remove(slang)
         }
         func runCheck(_ text: String, _ expected: Int?, _ what: String) {
             let typed = text.split(separator: " ").map(String.init)

@@ -46,6 +46,9 @@ partial class AutoLangSwitcherContext
         both.Lock = en;
         rules["OUTLOOK.EXE"] = both;
         smartOn = true;   // so the General tab shows its options enabled
+        myWords.Add("סבבה");             // sababa
+        myWords.Add("יאללה");       // yalla
+        myWords.Add("אחלה");             // achla
         tray.Icon = normalIcon;
 
         ShowSettings();

@@ -41,6 +41,10 @@ partial class AutoLangSwitcherContext
     };
 
     static readonly string KeepFile = Path.Combine(DataDir, "never-change.txt");
+    static readonly string MyWordsFile = Path.Combine(DataDir, "my-words.txt");
+    // The user's own dictionary: real words the system dictionary doesn't know (slang, names). They are left alone,
+    // and fixed when typed on the wrong keyboard.
+    static readonly HashSet<string> myWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     // Programs where smart switch stays off (exe names). Code editors and terminals by default: there,
     // keys may be commands (Vim), auto-complete changes the text, and Enter runs things.
     static readonly string OffFile = Path.Combine(DataDir, "smart-switch-off.txt");
@@ -83,9 +87,8 @@ partial class AutoLangSwitcherContext
     IntPtr lastHwnd;
     bool hasLastWord, fixForced;
     bool fixIsUndo, fixCapsOff, fixOpenEnd;   // fixOpenEnd: ended with punctuation, a Space may follow
-    // Words never to change: the ones whose fix the user undid, plus any the user added. They also count as real
-    // words (slang and names missing from the dictionary), so they are fixed when typed on the wrong keyboard.
-    static readonly HashSet<string> keepWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    // Words never to change: the ones whose fix the user undid, plus any the user added.
+    readonly HashSet<string> keepWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     string FixKeyName { get { return FixKeys[fixKey].Name; } }
 
@@ -108,6 +111,11 @@ partial class AutoLangSwitcherContext
             if (File.Exists(KeepFile)) SetKeepWords(File.ReadAllText(KeepFile, Encoding.UTF8), false);
         }
         catch (Exception ex) { Log("could not read the never-change list: " + ex.Message); }
+        try
+        {
+            if (File.Exists(MyWordsFile)) SetMyWords(File.ReadAllText(MyWordsFile, Encoding.UTF8), false);
+        }
+        catch (Exception ex) { Log("could not read My words: " + ex.Message); }
         try
         {
             if (File.Exists(OffFile)) SetOffApps(File.ReadAllText(OffFile, Encoding.UTF8), false);
@@ -140,11 +148,28 @@ partial class AutoLangSwitcherContext
     }
 
     // The never-change list as text, one word per line.
-    string KeepWordsText()
+    string KeepWordsText() { return WordsText(keepWords); }
+
+    static string WordsText(IEnumerable<string> set)
     {
-        List<string> words = new List<string>(keepWords);
+        List<string> words = new List<string>(set);
         words.Sort(StringComparer.OrdinalIgnoreCase);
         return string.Join("\r\n", words.ToArray());
+    }
+
+    // Replaces the user's own dictionary with the words in `text`.
+    void SetMyWords(string text, bool save)
+    {
+        myWords.Clear();
+        foreach (string w in text.Split(new char[] { ' ', ',', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            myWords.Add(w);
+        if (!save) return;
+        try
+        {
+            Directory.CreateDirectory(DataDir);
+            File.WriteAllText(MyWordsFile, WordsText(myWords) + "\r\n", new UTF8Encoding(false));
+        }
+        catch (Exception ex) { Log("could not save My words: " + ex.Message); }
     }
 
     // Replaces the list with the words in `text` (separated by spaces, commas or new lines).
@@ -735,7 +760,7 @@ partial class AutoLangSwitcherContext
         bool? here = IsWord(lang, bare);
         if (here == true) return Ambiguous;
         if (here == null) return No;
-        if (keepWords.Contains(meant)) return Clear;   // the user's own word: letter statistics don't get a say
+        if (myWords.Contains(meant)) return Clear;   // the user's own word: letter statistics don't get a say
         // Second opinion: a typed word that still looks normal for its language is probably a name
         // or slang missing from the dictionary, so leave it alone.
         // (Not for 1-2 letters, where letter statistics say little.)
@@ -767,7 +792,7 @@ partial class AutoLangSwitcherContext
     {
         if (w.Length == 0) return false;
         foreach (char c in w) if (!char.IsLetter(c)) return false;
-        if (Abbreviations.Contains(w.ToLowerInvariant()) || keepWords.Contains(w)) return true;
+        if (Abbreviations.Contains(w.ToLowerInvariant()) || myWords.Contains(w)) return true;
         HashSet<string> shortWords;
         if (ShortWords.TryGetValue(TwoLetter(lang), out shortWords) && w.Length <= MaxLength(shortWords))
             return shortWords.Contains(w.ToLowerInvariant());
@@ -893,13 +918,13 @@ partial class AutoLangSwitcherContext
             check(IsWord("en-US", "API") == true && IsWord("en-US", "HELLO") == true && IsWord("en-US", "AKUO") == false,
                 "words in capitals: 'API' and 'HELLO' are English, 'AKUO' isn't");
         check(IsWrongLanguage("vh", LangOf(en), TextOf(KeysOf("vh", en), he), LangOf(he)), "'vh' is caught as the Hebrew greeting hei");
-        // Slang missing from the dictionary: once on the never-change list, it's fixed when typed on the wrong keyboard.
+        // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
         string slang = TextOf(KeysOf("dfdfd", en), he);
         bool fixedBefore = IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he));
-        keepWords.Add(slang);
+        myWords.Add(slang);
         check(!fixedBefore && IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he)) && !IsWrongLanguage(slang, LangOf(he), "dfdfd", LangOf(en)),
-            "a made-up Hebrew word on the never-change list is fixed when typed on the English keyboard");
-        keepWords.Remove(slang);
+            "a made-up Hebrew word in My words is fixed when typed on the English keyboard");
+        myWords.Remove(slang);
         CrossCheck(o, check, "he", he, en);
         CrossCheck(o, check, "en", en, he);
         return fails;
