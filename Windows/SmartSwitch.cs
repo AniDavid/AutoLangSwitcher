@@ -568,6 +568,17 @@ partial class AutoLangSwitcherContext
                 "Typed in the wrong language? Press " + FixKeyName + " to change the last " + what + " to " +
                 Win32.LayoutName(other) + (capsOff ? " and turn Caps Lock off." : "."), false);
         }
+        // "hwebserver" (the webserver): a Hebrew prefix, then an English word typed on the Hebrew keyboard.
+        IntPtr restLayout = IntPtr.Zero;
+        string prefixed = cur == null || IsKept(cur) ? null : PrefixedMeant(current.Keys, layout, cur, out restLayout);
+        if (prefixed != null)
+        {
+            Log("smart switch " + curExe + ": word after a prefix looked like " + Win32.LayoutName(restLayout) +
+                (smartAuto ? ", fixed" : ", suggested (" + FixKeyName + ")"));
+            return OfferFix(prefixed + ender, cur + ender, layout, layout, hwnd, ender, thenKey, false,
+                "Typed in the wrong language? Press " + FixKeyName + " to change the word after the prefix to " +
+                Win32.LayoutName(restLayout) + ".", false);
+        }
         // "akuo,": on a Hebrew/English PC the comma key is also the Hebrew letter tav, so it went into
         // the word. Try again with it as punctuation.
         Stroke[] k = current.Keys;
@@ -694,6 +705,36 @@ partial class AutoLangSwitcherContext
         if (plain == null || string.Equals(plain, typed, StringComparison.OrdinalIgnoreCase)) return null;   // only the case changed
         string lang = LangOf(layout);
         return IsWord(lang, plain) == true && IsWord(lang, typed) != true ? plain : null;
+    }
+
+    // Letters a language glues to the front of a word: Hebrew's and, the, in, as, to, from, that.
+    static readonly Dictionary<string, string> PrefixLetters = new Dictionary<string, string>
+    {
+        { "he", "והבכלמש" },
+    };
+
+    // A word made of 1-3 prefix letters and a word of another language typed on this keyboard ("hwebserver"):
+    // the prefix as typed plus the rest as meant, if the rest is a real word and the whole isn't. Otherwise null.
+    static string PrefixedMeant(Stroke[] keys, IntPtr layout, string typed, out IntPtr restLayout)
+    {
+        restLayout = IntPtr.Zero;
+        string lang = LangOf(layout), prefixes;
+        if (!PrefixLetters.TryGetValue(TwoLetter(lang), out prefixes) || IsWord(lang, typed) == true) return null;
+        for (int p = 1; p <= 3 && keys.Length - p >= 3 && prefixes.IndexOf(typed[p - 1]) >= 0; p++)
+        {
+            Stroke[] rest = new Stroke[keys.Length - p];
+            Array.Copy(keys, p, rest, 0, rest.Length);
+            foreach (IntPtr other in Win32.Layouts())
+            {
+                string olang = LangOf(other);
+                if (TwoLetter(olang) == TwoLetter(lang)) continue;
+                string meant = TextOf(rest, other);
+                if (!IsWrongLanguage(typed.Substring(p), lang, meant, olang)) continue;
+                restLayout = other;
+                return typed.Substring(0, p) + meant;
+            }
+        }
+        return null;
     }
 
     static Stroke[] WithoutCaps(Stroke[] keys)
@@ -918,6 +959,17 @@ partial class AutoLangSwitcherContext
             check(IsWord("en-US", "API") == true && IsWord("en-US", "HELLO") == true && IsWord("en-US", "AKUO") == false,
                 "words in capitals: 'API' and 'HELLO' are English, 'AKUO' isn't");
         check(IsWrongLanguage("vh", LangOf(en), TextOf(KeysOf("vh", en), he), LangOf(he)), "'vh' is caught as the Hebrew greeting hei");
+        // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
+        string hServer = TextOf(KeysOf("vserver", en), he), hWebserver = TextOf(KeysOf("vwebserver", en), he);
+        IntPtr restLayout;
+        check(PrefixedMeant(KeysOf("vserver", en), he, hServer, out restLayout) == hServer.Substring(0, 1) + "server",
+            "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed");
+        check(PrefixedMeant(KeysOf("akuo", en), he, shalom, out restLayout) == null &&
+              PrefixedMeant(KeysOf("hello", en), en, "hello", out restLayout) == null,
+            "Hebrew words and English words are not split into a prefix and a word");
+        if (IsWord("en-US", "webserver") == true)   // depends on the dictionary
+            check(PrefixedMeant(KeysOf("vwebserver", en), he, hWebserver, out restLayout) == hWebserver.Substring(0, 1) + "webserver",
+                "'hwebserver' (the webserver) is fixed too");
         // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
         string slang = TextOf(KeysOf("dfdfd", en), he);
         bool fixedBefore = IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he));

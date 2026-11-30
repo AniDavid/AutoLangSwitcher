@@ -1025,7 +1025,6 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <ul>
         <li>Fixes a suggested word.</li>
         <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list.</li>
-        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the General tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
         <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
         your other keyboard language. Press it again to put it back.</li>
         </ul>
@@ -1035,6 +1034,8 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <span class='he'>&#x5D2;&#x5DD; &#x5E9;&#x5DC;&#x5D5;&#x5DD;</span>, while <code>I went to akuo</code> keeps its English <code>to</code>.</li>
         <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into macOS, plus letter
         statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
+        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the General tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
+        <li>A Hebrew prefix glued to an English word, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
         <li>It stays off in code editors and terminals (VS Code, Xcode, JetBrains IDEs, Terminal, iTerm and others), where keys can be commands
         and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart</b> on the <b>Apps</b> tab.</li>
         <li>macOS asks you to allow AutoLangSwitcher under System Settings &gt; Privacy &amp; Security &gt; <b>Accessibility</b>. It is needed to
