@@ -20,7 +20,7 @@ By default it does not read what you type; it only restores each program's langu
 
 אפשר גם להפעיל את **Smart Keyboard Auto Switch** (כבוי כברירת מחדל): הקלדתם "akuo" במקום "שלום"? התוכנה תציע לתקן את המילה, או תתקן אותה לבד, ותחליף את שפת המקלדת. כדי לעשות את זה היא קוראת את ההקלדה, אבל לא שומרת ולא שולחת שום דבר.
 
-**להורדה ל-Windows:** [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi), או בשורת הפקודה: `winget install AniDavid.AutoLangSwitcher`. התוכנה בודקת פעם ביום אם יש גרסה חדשה (אפשר לכבות את זה בלשונית General), ואפשר גם לבדוק ידנית דרך **Check for updates...** בתפריט של הסמל. התוכנה עדיין לא חתומה דיגיטלית, ולכן Windows תציג אזהרה. לחצו על **More info** ואז על **Run anyway**.
+**להורדה ל-Windows:** [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi), או בשורת הפקודה: `winget install AniDavid.AutoLangSwitcher`. התוכנה בודקת פעם ביום אם יש גרסה חדשה (אפשר לכבות את זה בלשונית General), ואפשר גם לבדוק ידנית דרך **Check for updates...** בתפריט של הסמל. כשיש גרסה חדשה, הפריט בתפריט מתקין אותה דרך winget ומפעיל את התוכנה מחדש. התוכנה עדיין לא חתומה דיגיטלית, ולכן Windows תציג אזהרה. לחצו על **More info** ואז על **Run anyway**.
 
 </div>
 
@@ -68,7 +68,7 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 | **Settings...** | Opens the Settings window (double-clicking the icon does the same). |
 | **Help** | Opens the Settings window on the **Help** tab: a user manual with pictures. |
 | **Pause** | Temporarily stops switching languages. |
-| **Check for updates...** | Asks GitHub for the latest version and offers the download page if there's a newer one. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
+| **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
 

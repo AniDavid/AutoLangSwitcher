@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -28,7 +29,7 @@ partial class AutoLangSwitcherContext
         }
         catch (Exception ex) { Log("could not read the update setting: " + ex.Message); }
 
-        tray.BalloonTipClicked += delegate { if (updateBalloon) OpenReleasesPage(); };
+        tray.BalloonTipClicked += delegate { if (updateBalloon) GetUpdate(true); };
         tray.BalloonTipClosed += delegate { updateBalloon = false; };
 
         // First check a minute after start (the network may not be up yet at login), then once a day.
@@ -52,11 +53,47 @@ partial class AutoLangSwitcherContext
         catch (Exception ex) { Log("could not save the update setting: " + ex.Message); }
     }
 
-    // Tray menu item: checks now, or opens the download page once a newer version is known.
+    // Tray menu item: checks now, or gets the newer version once it is known.
     void UpdateMenuClicked()
     {
-        if (newVersion != null) OpenReleasesPage();
+        if (newVersion != null) GetUpdate(true);
         else CheckForUpdates(true);
+    }
+
+    // Installed with the MSI (by winget or by hand) and winget is there: winget can upgrade it. A copy built
+    // with build.bat, or one without winget, gets the download page instead.
+    static bool CanWingetUpgrade()
+    {
+        string installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AutoLangSwitcher");
+        return string.Equals(Path.GetDirectoryName(Application.ExecutablePath), installed, StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe"));
+    }
+
+    // What the console window runs: the upgrade, then this app again. On failure (for example winget doesn't list
+    // the new version yet, a little while after the GitHub release) it waits for a key so the message can be read.
+    static string WingetCommand(string exe)
+    {
+        return "/c \"winget upgrade --id AniDavid.AutoLangSwitcher --exact --accept-source-agreements --accept-package-agreements" +
+            " || pause & start \"\" \"" + exe + "\"\"";   // || also catches winget's negative error codes
+    }
+
+    void GetUpdate(bool ask)
+    {
+        if (!CanWingetUpgrade()) { OpenReleasesPage(); return; }
+        if (ask && MessageBox.Show("Install version " + newVersion + " now with winget?\n\nAutoLangSwitcher closes, and starts again " +
+            "when the installer is done. Windows may ask for permission.", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+        try
+        {
+            Process.Start(new ProcessStartInfo("cmd.exe", WingetCommand(Application.ExecutablePath)) { UseShellExecute = true });
+            Log("update: winget upgrade to " + newVersion + " started, closing");
+            ExitThread();   // the installer can't replace a running exe
+        }
+        catch (Exception ex)
+        {
+            Log("could not start winget: " + ex.Message);
+            OpenReleasesPage();
+        }
     }
 
     void CheckForUpdates(bool manual)
@@ -82,18 +119,22 @@ partial class AutoLangSwitcherContext
                 return;
             }
             newVersion = t.Result;
-            updateItem.Text = "Download version " + newVersion + "...";
+            bool winget = CanWingetUpgrade();
+            updateItem.Text = (winget ? "Install version " : "Download version ") + newVersion + "...";
             Log("update check: version " + newVersion + " is available");
             if (manual)
             {
-                if (MessageBox.Show("Version " + newVersion + " is available (you have " + current.ToString(3) +
-                    ").\n\nOpen the download page?", Title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                    OpenReleasesPage();
+                if (MessageBox.Show("Version " + newVersion + " is available (you have " + current.ToString(3) + ").\n\n" +
+                    (winget ? "Install it now with winget? AutoLangSwitcher closes, and starts again when the installer is done. " +
+                              "Windows may ask for permission." : "Open the download page?"),
+                    Title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                    GetUpdate(false);
             }
             else
             {
                 updateBalloon = true;
-                tray.ShowBalloonTip(15000, Title, "Version " + newVersion + " is available. Click here to download it.", ToolTipIcon.Info);
+                tray.ShowBalloonTip(15000, Title, "Version " + newVersion + " is available. Click here to " +
+                    (winget ? "install" : "download") + " it.", ToolTipIcon.Info);
             }
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -138,5 +179,8 @@ partial class AutoLangSwitcherContext
         check(IsNewer(new Version("1.2.2"), new Version("1.2.1.0")), "1.2.2 is newer than 1.2.1.0");
         check(IsNewer(new Version("1.10.0"), new Version("1.9.0.0")), "1.10.0 is newer than 1.9.0.0");
         check(!IsNewer(new Version("1.2.1"), new Version("1.2.1.0")), "1.2.1 is not newer than 1.2.1.0");
+        check(WingetCommand(@"C:\Program Files\AutoLangSwitcher\AutoLangSwitcher.exe").EndsWith(
+            "& start \"\" \"C:\\Program Files\\AutoLangSwitcher\\AutoLangSwitcher.exe\"\""),
+            "after winget upgrade, the installed app is started again (its path quoted)");
     }
 }
