@@ -83,8 +83,9 @@ partial class AutoLangSwitcherContext
     IntPtr lastHwnd;
     bool hasLastWord, fixForced;
     bool fixIsUndo, fixCapsOff, fixOpenEnd;   // fixOpenEnd: ended with punctuation, a Space may follow
-    // Words never to change: the ones whose fix the user undid, plus any the user added.
-    readonly HashSet<string> keepWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    // Words never to change: the ones whose fix the user undid, plus any the user added. They also count as real
+    // words (slang and names missing from the dictionary), so they are fixed when typed on the wrong keyboard.
+    static readonly HashSet<string> keepWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     string FixKeyName { get { return FixKeys[fixKey].Name; } }
 
@@ -734,6 +735,7 @@ partial class AutoLangSwitcherContext
         bool? here = IsWord(lang, bare);
         if (here == true) return Ambiguous;
         if (here == null) return No;
+        if (keepWords.Contains(meant)) return Clear;   // the user's own word: letter statistics don't get a say
         // Second opinion: a typed word that still looks normal for its language is probably a name
         // or slang missing from the dictionary, so leave it alone.
         // (Not for 1-2 letters, where letter statistics say little.)
@@ -765,7 +767,7 @@ partial class AutoLangSwitcherContext
     {
         if (w.Length == 0) return false;
         foreach (char c in w) if (!char.IsLetter(c)) return false;
-        if (Abbreviations.Contains(w.ToLowerInvariant())) return true;
+        if (Abbreviations.Contains(w.ToLowerInvariant()) || keepWords.Contains(w)) return true;
         HashSet<string> shortWords;
         if (ShortWords.TryGetValue(TwoLetter(lang), out shortWords) && w.Length <= MaxLength(shortWords))
             return shortWords.Contains(w.ToLowerInvariant());
@@ -890,6 +892,13 @@ partial class AutoLangSwitcherContext
         if (Speller.Check("en-US", "hello") != null)
             check(IsWord("en-US", "API") == true && IsWord("en-US", "HELLO") == true && IsWord("en-US", "AKUO") == false,
                 "words in capitals: 'API' and 'HELLO' are English, 'AKUO' isn't");
+        // Slang missing from the dictionary: once on the never-change list, it's fixed when typed on the wrong keyboard.
+        string slang = TextOf(KeysOf("dfdfd", en), he);
+        bool fixedBefore = IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he));
+        keepWords.Add(slang);
+        check(!fixedBefore && IsWrongLanguage("dfdfd", LangOf(en), slang, LangOf(he)) && !IsWrongLanguage(slang, LangOf(he), "dfdfd", LangOf(en)),
+            "a made-up Hebrew word on the never-change list is fixed when typed on the English keyboard");
+        keepWords.Remove(slang);
         CrossCheck(o, check, "he", he, en);
         CrossCheck(o, check, "en", en, he);
         return fails;

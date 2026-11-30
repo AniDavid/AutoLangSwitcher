@@ -1004,6 +1004,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <ul>
         <li>Fixes a suggested word.</li>
         <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list.</li>
+        <li>Slang or a name the dictionary doesn't know? Add it to the <b>Never change these words</b> list, and it is fixed when you type it on the wrong keyboard.</li>
         <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
         your other keyboard language. Press it again to put it back.</li>
         </ul>
