@@ -90,13 +90,15 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 
 Typed "akuo" when you meant "שלום"? When you finish a word (with Space, punctuation like `, . ? !`, or Enter), AutoLangSwitcher checks whether the same keys make a real word in another of your installed keyboard languages. If they do, it either suggests the fix (press the **fix key** within 10 seconds to retype the word) or fixes it automatically, whichever you choose. It also switches the keyboard to that language.
 
+![The Words tab: My words above the never-change list](Windows/Help/help-words.png)
+
 - The fix key is **Pause/Break** by default; on the General tab you can choose Scroll Lock, Insert or Ctrl+Shift+Z instead.
 - In **Fix automatically** mode, a word ended with Enter is fixed before the Enter goes through, so a chat message is sent already fixed. (In suggest mode, words ended with Enter aren't checked, because the message would already be sent. Shift+Enter, a new line in chat apps, is left alone on Windows.)
 
 - It checks words with the spelling dictionaries built into Windows, plus built-in letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish. Only your installed keyboard languages are used, and nothing is downloaded.
 - Short words that are real in both languages (English "do" is the Hebrew word "גם" on the same keys) are decided by context: up to 3 earlier words are fixed together with a clearly wrong word, so "do akuo" becomes "גם שלום", while "I went to akuo" keeps its English "to".
-- Words that aren't in any dictionary, like names, are left alone. If it changes a word you didn't want changed, press the fix key right away to put it back. That word goes on the **Never change these words** list on the **Words** tab, where you can also add or remove words yourself. Slang or a name the dictionary doesn't know goes in **My words**, next to it: it's left alone, and fixed when you type it on the wrong keyboard (`vh` becomes the Hebrew word, the same as for dictionary words).
-- An English word with a Hebrew prefix or plural ending glued on, like "הwebserver" (the webserver) or "serverים" (servers) typed all on the Hebrew keyboard, is fixed too: only the English part changes, and the keyboard stays in Hebrew.
+- Words that aren't in any dictionary, like names, are left alone. If it changes a word you didn't want changed, press the fix key right away to put it back. That word goes on the **Never change these words** list on the **Words** tab, where you can also add or remove words yourself. Slang or a name the dictionary doesn't know goes in **My words**, on the same tab: it's left alone, and fixed when you type it on the wrong keyboard, just like a dictionary word.
+- An English word with a Hebrew prefix or plural ending glued on, like "הwebserver" (the webserver) or "serverים" (servers) typed all on the Hebrew keyboard, is fixed too: only the English part changes, and the keyboard stays in Hebrew. (This needs a Hebrew spelling dictionary, which Windows has; without one, the Hebrew-looking letters may pass as Hebrew.)
 - A word that is real in both languages, like "tbh" typed when you meant "אני", looks right, so nothing is suggested. Press the fix key right after it anyway (before typing anything else) to change it to your other keyboard language; press it again to put it back.
 - It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Xcode, Windows Terminal, PowerShell, Terminal, iTerm and others), where keys can be commands and auto-complete changes the text. You can edit that list on the **Smart switch off** tab, or untick **Smart switch** on the **Apps** tab.
 - Typed "hELLO" because Caps Lock was on by mistake? It's fixed to "Hello" (or suggested) and Caps Lock is turned off. (Windows only: on a Mac, Shift with Caps Lock still types capitals.)
@@ -139,7 +141,7 @@ No special permissions are needed, unless you turn on **Smart Keyboard Auto Swit
 
 While **Caps Lock** is on, the menu bar keyboard turns orange and shows a capital **A**.
 
-The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
+The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
 
 **Tip:** Turn off macOS's own **"Automatically switch to a document's input source"** setting so the two don't fight. It's in System Settings → Keyboard → Text Input → Input Sources → Edit.
 
