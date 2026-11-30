@@ -407,12 +407,13 @@ final class SmartSwitch {
             return false
         }
         }
-        // "hwebserver" (the webserver): a Hebrew prefix, then an English word typed on the Hebrew keyboard.
+        // "hwebserver" (the webserver), "serverim" (servers): an English word with a Hebrew prefix or ending,
+        // all typed on the Hebrew keyboard.
         if let cur = Self.text(current.keys, layout), !isKept(cur),
-           let found = Self.prefixedMeant(current.keys, layout, cur, layouts) {
+           let found = Self.gluedMeant(current.keys, layout, cur, layouts) {
             let (fixed, other) = found
             let name = InputSources.name(other.id)
-            app.log("smart switch \(app.currentApp ?? "?"): word after a prefix looked like \(name)" +
+            app.log("smart switch \(app.currentApp ?? "?"): word with a prefix or ending looked like \(name)" +
                     (auto ? ", fixed" : ", suggested (\(fixKeyName))"))
             fixBack = cur + ender
             fixErase = fixBack.count
@@ -607,23 +608,30 @@ final class SmartSwitch {
     // Letters a language glues to the front of a word: Hebrew's and, the, in, as, to, from, that.
     static let prefixLetters: [String: Set<Character>] = ["he": Set("\u{05D5}\u{05D4}\u{05D1}\u{05DB}\u{05DC}\u{05DE}\u{05E9}")]
 
-    // A word made of 1-3 prefix letters and a word of another language typed on this keyboard ("hwebserver"):
-    // the prefix as typed plus the rest as meant, and the rest's layout, if the rest is a real word and the whole
-    // isn't. Otherwise nil.
-    static func prefixedMeant(_ keys: [KeyStroke], _ layout: KeyLayout, _ typed: String,
-                              _ layouts: [KeyLayout]) -> (String, KeyLayout)? {
-        guard let prefixes = prefixLetters[twoLetter(layout.lang)], isWord(layout.lang, typed) != true else { return nil }
+    // Endings a language glues to the end of a word: Hebrew's plurals -im and -ot.
+    static let suffixEndings: [String: [String]] = ["he": ["\u{05D9}\u{05DD}", "\u{05D5}\u{05EA}"]]
+
+    // A word of another language typed on this keyboard with this language's prefix letters (up to 3) and/or
+    // ending glued on ("hwebserver", "serverim"): the prefix and ending as typed, the middle as meant, and the
+    // middle's layout, if the middle is a real word and the whole isn't. Otherwise nil.
+    static func gluedMeant(_ keys: [KeyStroke], _ layout: KeyLayout, _ typed: String,
+                           _ layouts: [KeyLayout]) -> (String, KeyLayout)? {
+        let two = twoLetter(layout.lang)
+        guard let prefixes = prefixLetters[two], isWord(layout.lang, typed) != true else { return nil }
         let chars = Array(typed)
         guard chars.count == keys.count else { return nil }
-        var p = 1
-        while p <= 3, keys.count - p >= 3, prefixes.contains(chars[p - 1]) {
-            for other in layouts where twoLetter(other.lang) != twoLetter(layout.lang) {
-                if let meant = text(Array(keys[p...]), other),
-                   isWrongLanguage(String(chars[p...]), layout.lang, meant, other.lang) {
-                    return (String(chars[..<p]) + meant, other)
+        for p in 0...3 {
+            if p > 0 && (p > chars.count || !prefixes.contains(chars[p - 1])) { break }
+            for s in [""] + (suffixEndings[two] ?? []) {
+                let len = keys.count - p - s.count
+                if (p == 0 && s.isEmpty) || len < 3 || !typed.hasSuffix(s) { continue }
+                for other in layouts where twoLetter(other.lang) != two {
+                    if let meant = text(Array(keys[p..<p + len]), other),
+                       isWrongLanguage(String(chars[p..<p + len]), layout.lang, meant, other.lang) {
+                        return (String(chars[..<p]) + meant + s, other)
+                    }
                 }
             }
-            p += 1
         }
         return nil
     }
@@ -772,15 +780,24 @@ final class SmartSwitch {
         }
         check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
         // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
+        // Given the keys as on the English keyboard.
+        func glued(_ k: String) -> String? {
+            guard let ks = keys(k, en), let t = text(ks, he) else { return nil }
+            return gluedMeant(ks, he, t, [en, he])?.0
+        }
+        let hei = "\u{05D4}", im = "\u{05D9}\u{05DD}"
         // Needs a Hebrew dictionary: by letter statistics alone, 'server' on the Hebrew keys could be Hebrew.
-        if Spelling.check("he", shalom) == true, let k = keys("vserver", en), let hServer = text(k, he) {
-            check(prefixedMeant(k, he, hServer, [en, he])?.0 == String(hServer.prefix(1)) + "server",
-                  "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed")
+        if Spelling.check("he", shalom) == true {
+            check(glued("vserver") == hei + "server", "'hserver' (the server) typed on the Hebrew keyboard: the prefix stays, 'server' is fixed")
+            check(glued("serverho") == "server" + im, "'serverim' (servers): the ending stays, 'server' is fixed")
+            check(glued("vserverho") == hei + "server" + im, "'hserverim' (the servers): prefix and ending stay")
         }
-        if let k = keys("akuo", en), let h = keys("hello", en) {
-            check(prefixedMeant(k, he, shalom, [en, he]) == nil && prefixedMeant(h, en, "hello", [en, he]) == nil,
-                  "Hebrew words and English words are not split into a prefix and a word")
+        if let h = keys("hello", en) {
+            check(glued("akuo") == nil && gluedMeant(h, en, "hello", [en, he]) == nil,
+                  "Hebrew words and English words are not split into a prefix, word and ending")
         }
+        let split = LetterStats.tables["he"]!.samples.filter { w in keys(w, he).map { gluedMeant($0, he, w, [en, he]) != nil } ?? false }
+        check(split.isEmpty, "common Hebrew words are left whole" + (split.isEmpty ? "" : ": split " + split.joined(separator: " ")))
         // Slang missing from the dictionary: once in My words, it's fixed when typed on the wrong keyboard.
         if let slang = typedOn("dfdfd", en, he) {
             let fixedBefore = isWrongLanguage("dfdfd", en.lang, slang, he.lang)
