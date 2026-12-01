@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoLangSwitcher</title>
+<meta name="description" content="Remembers the keyboard language you use in each program and switches back to it when you return. Free for Windows.">
+<style>
+  :root {
+    --bg: #f7f8fa; --card: #ffffff; --text: #1d2330; --muted: #5d6675; --line: #e2e5ea;
+    --accent: #1f6feb; --accent-text: #ffffff; --code: #eef1f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a; --card: #1a1e26; --text: #e6e9ef; --muted: #9aa3b2; --line: #2b313c;
+      --accent: #4c8dff; --accent-text: #0b0e13; --code: #232935;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: 2.4rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; }
+  p { margin: 0 0 12px; }
+  .lead { font-size: 1.2rem; color: var(--muted); max-width: 640px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 28px 0 8px; }
+  .button { display: inline-block; background: var(--accent); color: var(--accent-text); text-decoration: none;
+    font-weight: 600; padding: 12px 22px; border-radius: 8px; }
+  .button:hover, .button:focus-visible { filter: brightness(1.1); }
+  .version { color: var(--muted); font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 16px 0; }
+  .cmd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  code { background: var(--code); border-radius: 6px; padding: 2px 6px; font: 0.95em Consolas, ui-monospace, monospace; }
+  .cmd code { padding: 8px 12px; font-size: 1rem; overflow-wrap: anywhere; }
+  .copy { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px;
+    padding: 7px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  .note { color: var(--muted); font-size: 0.95rem; }
+  .shot { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 4px; }
+  ul { padding-left: 22px; margin: 0 0 12px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  .he { direction: rtl; text-align: right; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AutoLangSwitcher</h1>
+  <p class="lead">Remembers the keyboard language you use in each program, and switches back to it when you return.
+    Hebrew in WhatsApp, English in your code editor, without typing a line of gibberish first.</p>
+
+  <div class="actions">
+    <a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">Download for Windows</a>
+    <span class="version" id="version">Free, open source (MIT)</span>
+  </div>
+  <p class="note">Windows 10 or 11. The installer isn't digitally signed yet, so Windows may show a SmartScreen warning:
+    click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+
+  <div class="card">
+    <p><strong>Or install with winget</strong></p>
+    <div class="cmd">
+      <code id="winget">winget install AniDavid.AutoLangSwitcher</code>
+      <button class="copy" type="button" data-copy="winget">Copy</button>
+    </div>
+  </div>
+
+  <h2>How it works</h2>
+  <ul>
+    <li>Nothing to set up. Pick a language in a program, and it's remembered.</li>
+    <li>Come back to that program later, even after a restart, and its language comes back.</li>
+    <li>Want a program always in English, or WhatsApp always opening in Hebrew? Set a rule for it on the <strong>Apps</strong> tab.</li>
+    <li>Optional <strong>Smart Keyboard Auto Switch</strong> fixes words typed on the wrong keyboard, like "akuo" when you meant "שלום".</li>
+    <li>Checks for new versions once a day, and installs them for you with winget.</li>
+  </ul>
+  <img class="shot" src="https://raw.githubusercontent.com/AniDavid/AutoLangSwitcher/main/Windows/Help/help-apps.png"
+    alt="The Apps tab: each program with its keyboard language, and Start in and Locked to rules" loading="lazy">
+
+  <h2>Private by default</h2>
+  <p>AutoLangSwitcher doesn't read what you type unless you turn on Smart Keyboard Auto Switch. Even then, nothing is saved or
+    sent, except the word lists you edit yourself. The only thing it asks the internet is GitHub's latest version number.</p>
+
+  <h2 class="he" lang="he">בעברית</h2>
+  <div class="he" lang="he">
+    <p>AutoLangSwitcher זוכרת את שפת המקלדת האחרונה שבחרתם בכל תוכנה, ומחזירה אותה אוטומטית כשאתם חוזרים לאותה תוכנה.
+      למשל, עברית בוואטסאפ ואנגלית בעורך הקוד. אין שום הגדרות, והיא חינמית.</p>
+    <p><a href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">להורדה ל-Windows</a>,
+      או בשורת הפקודה: <code dir="ltr">winget install AniDavid.AutoLangSwitcher</code></p>
+  </div>
+
+  <h2>Mac</h2>
+  <p>There's a macOS version too, built from source on your own Mac. See the
+    <a href="https://github.com/AniDavid/AutoLangSwitcher#macos">instructions on GitHub</a>. It hasn't been tested on a real Mac yet.</p>
+
+  <footer>
+    <a href="https://github.com/AniDavid/AutoLangSwitcher">Source code and user guide</a> ·
+    <a href="https://github.com/AniDavid/AutoLangSwitcher/releases">All versions</a> ·
+    <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">Report a problem</a>
+  </footer>
+</main>
+<script>
+  // The latest version number from GitHub; the page works without it.
+  fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      if (j && j.tag_name) document.getElementById("version").textContent =
+        "Version " + j.tag_name.replace(/^v/, "") + " · Free, open source (MIT)";
+    })
+    .catch(function () {});
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = document.getElementById(b.dataset.copy).textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1500);
+      }).catch(function () {});
+    });
+  });
+</script>
+</body>
+</html>
