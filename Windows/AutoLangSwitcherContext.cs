@@ -51,6 +51,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
     public AutoLangSwitcherContext()
     {
+        bool firstRun = IsFirstRun();   // before anything creates the data folder
         Load();
         LoadRules();
         LoadNames();
@@ -86,6 +87,15 @@ partial class AutoLangSwitcherContext : ApplicationContext
         OnForeground(Win32.GetForegroundWindow());
         LoadSmartSettings();
         StartUpdateChecks();
+
+        if (firstRun)
+        {
+            // Once the message loop runs, so the tray icon is up behind the window.
+            Timer welcome = new Timer();
+            welcome.Interval = 500;
+            welcome.Tick += delegate { welcome.Stop(); welcome.Dispose(); ShowWelcome(); };
+            welcome.Start();
+        }
     }
 
     ContextMenuStrip MakeTrayMenu(bool restartItem)
