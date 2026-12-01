@@ -36,6 +36,12 @@
   code { background: var(--code); border-radius: 6px; padding: 2px 6px; font: 0.95em Consolas, ui-monospace, monospace;
     overflow-wrap: anywhere; }
   .note { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
+  .cmd { display: flex; align-items: center; gap: 8px; background: var(--code); border-radius: 8px;
+    padding: 6px 6px 6px 12px; margin: 8px 0; }
+  .cmd code { flex: 1; background: none; padding: 0; font-size: 1rem; }
+  .copy { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px;
+    padding: 5px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  .copy:hover { border-color: var(--accent); }
   a { color: var(--accent); }
   [hidden] { display: none; }
   footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
@@ -64,7 +70,8 @@
       <li>A <strong>Welcome</strong> window asks for a few settings. Click <strong>OK</strong>, and you're done: a keyboard icon
         appears next to the clock.</li>
     </ol>
-    <p class="note">Or install it from the command line: <code>winget install AniDavid.AutoLangSwitcher</code></p>
+    <p class="note">Or install it from the command line:</p>
+    <div class="cmd"><code>winget install AniDavid.AutoLangSwitcher</code><button type="button" class="copy">Copy</button></div>
   </section>
 
   <section class="steps" id="mac" hidden>
@@ -73,8 +80,10 @@
       <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">Download the source</a></li>
       <li>Unzip it, and open <strong>Terminal</strong> in its <code>macOS</code> folder: type <code>cd </code>,
         drag the folder into the Terminal window, and press Return.</li>
-      <li>Run <code>./build.sh</code>. If it says the Swift compiler is missing, run <code>xcode-select --install</code>,
-        accept the download, and run <code>./build.sh</code> again.</li>
+      <li>Run:
+        <div class="cmd"><code>./build.sh</code><button type="button" class="copy">Copy</button></div>
+        If it says the Swift compiler is missing, run this, accept the download, and run <code>./build.sh</code> again:
+        <div class="cmd"><code>xcode-select --install</code><button type="button" class="copy">Copy</button></div></li>
       <li>The app starts, and a keyboard icon appears in the menu bar. Click it, choose <strong>Settings…</strong>, and on the
         <strong>General</strong> tab tick <strong>Start at Login</strong>.</li>
     </ol>
@@ -96,6 +105,14 @@
         o.setAttribute("aria-pressed", on);
         document.getElementById(o.dataset.os).hidden = !on;
       });
+    });
+  });
+  document.querySelectorAll(".copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      navigator.clipboard.writeText(b.previousElementSibling.textContent).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1500);
+      }).catch(function () {});
     });
   });
   // The latest version number from GitHub; the page works without it.
