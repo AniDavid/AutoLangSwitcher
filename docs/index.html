@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoLangSwitcher</title>
-<meta name="description" content="Remembers the keyboard language you use in each program and switches back to it when you return. Free for Windows.">
+<meta name="description" content="Remembers the keyboard language you use in each program and switches back to it when you return.">
 <style>
   :root {
     --bg: #f7f8fa; --card: #ffffff; --text: #1d2330; --muted: #5d6675; --line: #e2e5ea;
@@ -18,103 +18,93 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 48px 16px 64px; }
-  h1 { font-size: 2.4rem; line-height: 1.2; margin: 0 0 8px; }
-  h2 { font-size: 1.35rem; margin: 48px 0 12px; }
-  p { margin: 0 0 12px; }
-  .lead { font-size: 1.2rem; color: var(--muted); max-width: 640px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 28px 0 8px; }
+  main { max-width: 640px; margin: 0 auto; padding: 56px 16px 64px; }
+  h1 { font-size: 2.2rem; line-height: 1.2; margin: 0 0 8px; }
+  .lead { color: var(--muted); font-size: 1.1rem; margin: 0 0 32px; }
+  .pick { font-weight: 600; margin: 0 0 12px; }
+  .os { display: flex; gap: 12px; flex-wrap: wrap; }
+  .os button { flex: 1 1 180px; padding: 16px; font: inherit; font-size: 1.1rem; font-weight: 600; cursor: pointer;
+    background: var(--card); color: var(--text); border: 2px solid var(--line); border-radius: 10px; }
+  .os button:hover { border-color: var(--accent); }
+  .os button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+  .steps { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-top: 20px; }
+  .steps h2 { font-size: 1.2rem; margin: 0 0 12px; }
+  ol { padding-left: 22px; margin: 0 0 12px; }
+  li { margin: 8px 0; }
   .button { display: inline-block; background: var(--accent); color: var(--accent-text); text-decoration: none;
-    font-weight: 600; padding: 12px 22px; border-radius: 8px; }
-  .button:hover, .button:focus-visible { filter: brightness(1.1); }
-  .version { color: var(--muted); font-size: 0.95rem; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 16px 0; }
-  .cmd { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  code { background: var(--code); border-radius: 6px; padding: 2px 6px; font: 0.95em Consolas, ui-monospace, monospace; }
-  .cmd code { padding: 8px 12px; font-size: 1rem; overflow-wrap: anywhere; }
-  .copy { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px;
-    padding: 7px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
-  .note { color: var(--muted); font-size: 0.95rem; }
-  .shot { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 4px; }
-  ul { padding-left: 22px; margin: 0 0 12px; }
-  li { margin: 4px 0; }
+    font-weight: 600; padding: 10px 20px; border-radius: 8px; }
+  code { background: var(--code); border-radius: 6px; padding: 2px 6px; font: 0.95em Consolas, ui-monospace, monospace;
+    overflow-wrap: anywhere; }
+  .note { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
   a { color: var(--accent); }
-  .he { direction: rtl; text-align: right; }
-  footer { margin-top: 56px; color: var(--muted); font-size: 0.9rem; }
+  [hidden] { display: none; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 </style>
 </head>
 <body>
 <main>
   <h1>AutoLangSwitcher</h1>
   <p class="lead">Remembers the keyboard language you use in each program, and switches back to it when you return.
-    Hebrew in WhatsApp, English in your code editor, without typing a line of gibberish first.</p>
+    Free and open source.</p>
 
-  <div class="actions">
-    <a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">Download for Windows</a>
-    <span class="version" id="version">Free, open source (MIT)</span>
-  </div>
-  <p class="note">Windows 10 or 11. The installer isn't digitally signed yet, so Windows may show a SmartScreen warning:
-    click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
-
-  <div class="card">
-    <p><strong>Or install with winget</strong></p>
-    <div class="cmd">
-      <code id="winget">winget install AniDavid.AutoLangSwitcher</code>
-      <button class="copy" type="button" data-copy="winget">Copy</button>
-    </div>
+  <p class="pick">Choose your computer:</p>
+  <div class="os">
+    <button type="button" aria-pressed="false" aria-controls="windows" data-os="windows">Windows</button>
+    <button type="button" aria-pressed="false" aria-controls="mac" data-os="mac">macOS</button>
   </div>
 
-  <h2>How it works</h2>
-  <ul>
-    <li>Nothing to set up. Pick a language in a program, and it's remembered.</li>
-    <li>Come back to that program later, even after a restart, and its language comes back.</li>
-    <li>Want a program always in English, or WhatsApp always opening in Hebrew? Set a rule for it on the <strong>Apps</strong> tab.</li>
-    <li>Optional <strong>Smart Keyboard Auto Switch</strong> fixes words typed on the wrong keyboard, like "akuo" when you meant "שלום".</li>
-    <li>Checks for new versions once a day, and installs them for you with winget.</li>
-  </ul>
-  <img class="shot" src="https://raw.githubusercontent.com/AniDavid/AutoLangSwitcher/main/Windows/Help/help-apps.png"
-    alt="The Apps tab: each program with its keyboard language, and Start in and Locked to rules" loading="lazy">
+  <section class="steps" id="windows" hidden>
+    <h2>Install on Windows</h2>
+    <ol>
+      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">Download the installer</a>
+        <span id="version"></span></li>
+      <li>Open <strong>AutoLangSwitcher.msi</strong>. If Windows shows a blue SmartScreen warning, click
+        <strong>More info</strong>, then <strong>Run anyway</strong> (the installer isn't digitally signed yet).</li>
+      <li>Click <strong>Yes</strong> when Windows asks for permission.</li>
+      <li>A <strong>Welcome</strong> window asks for a few settings. Click <strong>OK</strong>, and you're done: a keyboard icon
+        appears next to the clock.</li>
+    </ol>
+    <p class="note">Or install it from the command line: <code>winget install AniDavid.AutoLangSwitcher</code></p>
+  </section>
 
-  <h2>Private by default</h2>
-  <p>AutoLangSwitcher doesn't read what you type unless you turn on Smart Keyboard Auto Switch. Even then, nothing is saved or
-    sent, except the word lists you edit yourself. The only thing it asks the internet is GitHub's latest version number.</p>
-
-  <h2 class="he" lang="he">בעברית</h2>
-  <div class="he" lang="he">
-    <p>AutoLangSwitcher זוכרת את שפת המקלדת האחרונה שבחרתם בכל תוכנה, ומחזירה אותה אוטומטית כשאתם חוזרים לאותה תוכנה.
-      למשל, עברית בוואטסאפ ואנגלית בעורך הקוד. אין שום הגדרות, והיא חינמית.</p>
-    <p><a href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">להורדה ל-Windows</a>,
-      או בשורת הפקודה: <code dir="ltr">winget install AniDavid.AutoLangSwitcher</code></p>
-  </div>
-
-  <h2>Mac</h2>
-  <p>There's a macOS version too, built from source on your own Mac. See the
-    <a href="https://github.com/AniDavid/AutoLangSwitcher#macos">instructions on GitHub</a>. It hasn't been tested on a real Mac yet.</p>
+  <section class="steps" id="mac" hidden>
+    <h2>Install on macOS</h2>
+    <ol>
+      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">Download the source</a></li>
+      <li>Unzip it, and open <strong>Terminal</strong> in its <code>macOS</code> folder: type <code>cd </code>,
+        drag the folder into the Terminal window, and press Return.</li>
+      <li>Run <code>./build.sh</code>. If it says the Swift compiler is missing, run <code>xcode-select --install</code>,
+        accept the download, and run <code>./build.sh</code> again.</li>
+      <li>The app starts, and a keyboard icon appears in the menu bar. Click it, choose <strong>Settings…</strong>, and on the
+        <strong>General</strong> tab tick <strong>Start at Login</strong>.</li>
+    </ol>
+    <p class="note">Needs macOS 11 or later. The Mac version hasn't been tested on a real Mac yet: if something doesn't work,
+      please <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">report it</a>.</p>
+  </section>
 
   <footer>
-    <a href="https://github.com/AniDavid/AutoLangSwitcher">Source code and user guide</a> ·
-    <a href="https://github.com/AniDavid/AutoLangSwitcher/releases">All versions</a> ·
+    <a href="https://github.com/AniDavid/AutoLangSwitcher">User guide and source code</a> ·
     <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">Report a problem</a>
   </footer>
 </main>
 <script>
+  var buttons = document.querySelectorAll("[data-os]");
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      buttons.forEach(function (o) {
+        var on = o === b;
+        o.setAttribute("aria-pressed", on);
+        document.getElementById(o.dataset.os).hidden = !on;
+      });
+    });
+  });
   // The latest version number from GitHub; the page works without it.
   fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases/latest")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (j && j.tag_name) document.getElementById("version").textContent =
-        "Version " + j.tag_name.replace(/^v/, "") + " · Free, open source (MIT)";
+      if (j && j.tag_name) document.getElementById("version").textContent = " version " + j.tag_name.replace(/^v/, "");
     })
     .catch(function () {});
-  document.querySelectorAll("[data-copy]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var text = document.getElementById(b.dataset.copy).textContent;
-      navigator.clipboard.writeText(text).then(function () {
-        b.textContent = "Copied";
-        setTimeout(function () { b.textContent = "Copy"; }, 1500);
-      }).catch(function () {});
-    });
-  });
 </script>
 </body>
 </html>
