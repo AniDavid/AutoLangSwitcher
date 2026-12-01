@@ -5,80 +5,157 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoLangSwitcher</title>
 <meta name="description" content="Remembers the keyboard language you use in each program and switches back to it when you return.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='14' width='56' height='36' rx='7' fill='%231f6feb'/%3E%3Cg fill='%23fff'%3E%3Crect x='11' y='21' width='7' height='6' rx='1.5'/%3E%3Crect x='21' y='21' width='7' height='6' rx='1.5'/%3E%3Crect x='31' y='21' width='7' height='6' rx='1.5'/%3E%3Crect x='14' y='37' width='28' height='6' rx='1.5'/%3E%3C/g%3E%3Ccircle cx='50' cy='46' r='12' fill='%2322a559'/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #f7f8fa; --card: #ffffff; --text: #1d2330; --muted: #5d6675; --line: #e2e5ea;
-    --accent: #1f6feb; --accent-text: #ffffff; --code: #eef1f5;
+    --bg: #f5f7fb; --card: #ffffff; --text: #182033; --muted: #5b6577; --line: #e1e6ef;
+    --accent: #1f6feb; --accent-2: #22a559; --accent-text: #ffffff; --code: #0f1729; --code-text: #e6edf7;
+    --glow-1: rgba(31, 111, 235, 0.16); --glow-2: rgba(34, 165, 89, 0.13); --shadow: 0 10px 30px rgba(24, 32, 51, 0.08);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #11141a; --card: #1a1e26; --text: #e6e9ef; --muted: #9aa3b2; --line: #2b313c;
-      --accent: #4c8dff; --accent-text: #0b0e13; --code: #232935;
+      --bg: #0d1117; --card: #161b24; --text: #e8ecf3; --muted: #9aa4b5; --line: #29303c;
+      --accent: #4c8dff; --accent-2: #3fc277; --accent-text: #08101f; --code: #0a0e15; --code-text: #e6edf7;
+      --glow-1: rgba(76, 141, 255, 0.16); --glow-2: rgba(63, 194, 119, 0.10); --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 56px 16px 64px; }
-  h1 { font-size: 2.2rem; line-height: 1.2; margin: 0 0 8px; }
-  .lead { color: var(--muted); font-size: 1.1rem; margin: 0 0 32px; }
-  .pick { font-weight: 600; margin: 0 0 12px; }
-  .os { display: flex; gap: 12px; flex-wrap: wrap; }
-  .os button { flex: 1 1 180px; padding: 16px; font: inherit; font-size: 1.1rem; font-weight: 600; cursor: pointer;
-    background: var(--card); color: var(--text); border: 2px solid var(--line); border-radius: 10px; }
-  .os button:hover { border-color: var(--accent); }
-  .os button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-  .steps { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; margin-top: 20px; }
-  .steps h2 { font-size: 1.2rem; margin: 0 0 12px; }
-  ol { padding-left: 22px; margin: 0 0 12px; }
-  li { margin: 8px 0; }
-  .button { display: inline-block; background: var(--accent); color: var(--accent-text); text-decoration: none;
-    font-weight: 600; padding: 10px 20px; border-radius: 8px; }
-  code { background: var(--code); border-radius: 6px; padding: 2px 6px; font: 0.95em Consolas, ui-monospace, monospace;
-    overflow-wrap: anywhere; }
-  .note { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
-  .cmd { display: flex; align-items: center; gap: 8px; background: var(--code); border-radius: 8px;
-    padding: 6px 6px 6px 12px; margin: 8px 0; }
-  .cmd code { flex: 1; background: none; padding: 0; font-size: 1rem; }
-  .copy { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px;
-    padding: 5px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; }
-  .copy:hover { border-color: var(--accent); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(600px 400px at 15% -5%, var(--glow-1), transparent 70%),
+      radial-gradient(500px 380px at 95% 10%, var(--glow-2), transparent 70%),
+      var(--bg);
+  }
+  main { max-width: 660px; margin: 0 auto; padding: 64px 16px 48px; }
+
+  .hero { text-align: center; }
+  .logo { width: 88px; height: 88px; filter: drop-shadow(0 8px 18px var(--glow-1)); }
+  h1 {
+    font-size: clamp(2rem, 7vw, 2.8rem); line-height: 1.15; margin: 12px 0 10px; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+  }
+  .lead { color: var(--muted); font-size: 1.15rem; margin: 0 auto 20px; max-width: 520px; }
+  .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 44px; padding: 0; list-style: none; }
+  .tags li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px;
+    font-size: 0.9rem; color: var(--muted); }
+
+  .pick { text-align: center; font-weight: 600; margin: 0 0 14px; }
+  .os { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .os button {
+    display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px 20px; cursor: pointer;
+    font: inherit; color: var(--text); background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); transition: transform 0.15s, border-color 0.15s;
+  }
+  .os button:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .os button:focus-visible { outline: 3px solid var(--glow-1); outline-offset: 2px; }
+  .os button[aria-pressed="true"] { border-color: var(--accent); background: linear-gradient(135deg, var(--accent), #3b5bdb); color: #fff; }
+  .os svg { width: 36px; height: 36px; flex: none; }
+  .os strong { display: block; font-size: 1.15rem; }
+  .os small { display: block; opacity: 0.75; font-size: 0.9rem; }
+
+  .steps {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px 26px; margin-top: 22px;
+    box-shadow: var(--shadow); animation: rise 0.25s ease-out;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .steps h2 { font-size: 1.25rem; margin: 0 0 16px; }
+  ol { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  ol > li { counter-increment: step; position: relative; padding-left: 44px; margin: 0 0 18px; }
+  ol > li::before {
+    content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; color: var(--accent-text);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .button {
+    display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 600; padding: 11px 22px;
+    border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--accent), #3b5bdb);
+    box-shadow: 0 6px 16px var(--glow-1); transition: transform 0.15s;
+  }
+  .button:hover { transform: translateY(-1px); }
+  .button svg { width: 18px; height: 18px; }
+  .version { color: var(--muted); font-size: 0.9rem; margin-left: 8px; }
+  code { background: var(--line); border-radius: 6px; padding: 1px 6px; font: 0.92em Consolas, ui-monospace, monospace; }
+  .cmd {
+    display: flex; align-items: center; gap: 8px; background: var(--code); border-radius: 10px;
+    padding: 8px 8px 8px 14px; margin: 10px 0;
+  }
+  .cmd code { flex: 1; background: none; padding: 0; font-size: 0.98rem; color: var(--code-text); overflow-wrap: anywhere; }
+  .cmd code::before { content: "> "; color: var(--accent-2); }
+  .copy {
+    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: var(--code-text);
+    border-radius: 7px; padding: 5px 12px; font: inherit; font-size: 0.85rem; cursor: pointer;
+  }
+  .copy:hover { background: rgba(255, 255, 255, 0.16); }
+  .or { color: var(--muted); font-size: 0.95rem; margin: 4px 0 0; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .note { color: var(--muted); font-size: 0.92rem; margin: 6px 0 0; }
   a { color: var(--accent); }
   [hidden] { display: none; }
-  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+  footer { margin-top: 48px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+  footer a { color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>AutoLangSwitcher</h1>
-  <p class="lead">Remembers the keyboard language you use in each program, and switches back to it when you return.
-    Free and open source.</p>
+  <header class="hero">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="4" y="14" width="56" height="36" rx="7" fill="#1f6feb"/>
+      <g fill="#fff">
+        <rect x="11" y="21" width="7" height="6" rx="1.5"/><rect x="21" y="21" width="7" height="6" rx="1.5"/>
+        <rect x="31" y="21" width="7" height="6" rx="1.5"/><rect x="41" y="21" width="7" height="6" rx="1.5"/>
+        <rect x="11" y="29" width="7" height="6" rx="1.5"/><rect x="21" y="29" width="7" height="6" rx="1.5"/>
+        <rect x="31" y="29" width="7" height="6" rx="1.5"/><rect x="14" y="37" width="24" height="6" rx="1.5"/>
+      </g>
+      <circle cx="50" cy="46" r="12" fill="#22a559" stroke="#fff" stroke-width="2"/>
+      <path d="M44.5 46a5.5 5.5 0 1 0 2-4.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M44 38.5v4.5h4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>AutoLangSwitcher</h1>
+    <p class="lead">Remembers the keyboard language you use in each program, and switches back to it when you return.</p>
+    <ul class="tags">
+      <li>Hebrew in WhatsApp, English in code</li>
+      <li>Fixes "akuo" → "<bdi lang="he">שלום</bdi>"</li>
+      <li>Free and open source</li>
+    </ul>
+  </header>
 
-  <p class="pick">Choose your computer:</p>
+  <p class="pick">Choose your computer</p>
   <div class="os">
-    <button type="button" aria-pressed="false" aria-controls="windows" data-os="windows">Windows</button>
-    <button type="button" aria-pressed="false" aria-controls="mac" data-os="mac">macOS</button>
+    <button type="button" aria-pressed="false" aria-controls="windows" data-os="windows">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span><strong>Windows</strong><small>Installer, 1 minute</small></span>
+    </button>
+    <button type="button" aria-pressed="false" aria-controls="mac" data-os="mac">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 19h20l-1.5-2h-17z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span><strong>macOS</strong><small>Build from source</small></span>
+    </button>
   </div>
 
   <section class="steps" id="windows" hidden>
     <h2>Install on Windows</h2>
     <ol>
-      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">Download the installer</a>
-        <span id="version"></span></li>
+      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download the installer</a><span class="version" id="version"></span></li>
       <li>Open <strong>AutoLangSwitcher.msi</strong>. If Windows shows a blue SmartScreen warning, click
         <strong>More info</strong>, then <strong>Run anyway</strong> (the installer isn't digitally signed yet).</li>
       <li>Click <strong>Yes</strong> when Windows asks for permission.</li>
       <li>A <strong>Welcome</strong> window asks for a few settings. Click <strong>OK</strong>, and you're done: a keyboard icon
         appears next to the clock.</li>
     </ol>
-    <p class="note">Or install it from the command line:</p>
+    <p class="or">Or install it from the command line:</p>
     <div class="cmd"><code>winget install AniDavid.AutoLangSwitcher</code><button type="button" class="copy">Copy</button></div>
   </section>
 
   <section class="steps" id="mac" hidden>
     <h2>Install on macOS</h2>
     <ol>
-      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">Download the source</a></li>
-      <li>Unzip it, and open <strong>Terminal</strong> in its <code>macOS</code> folder: type <code>cd </code>,
+      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download the source</a></li>
+      <li>Unzip it, and open <strong>Terminal</strong> in its <code>macOS</code> folder: type <code>cd</code> and a space,
         drag the folder into the Terminal window, and press Return.</li>
       <li>Run:
         <div class="cmd"><code>./build.sh</code><button type="button" class="copy">Copy</button></div>
@@ -93,7 +170,8 @@
 
   <footer>
     <a href="https://github.com/AniDavid/AutoLangSwitcher">User guide and source code</a> ·
-    <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">Report a problem</a>
+    <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">Report a problem</a> ·
+    MIT license
   </footer>
 </main>
 <script>
@@ -119,7 +197,7 @@
   fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases/latest")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) {
-      if (j && j.tag_name) document.getElementById("version").textContent = " version " + j.tag_name.replace(/^v/, "");
+      if (j && j.tag_name) document.getElementById("version").textContent = "Version " + j.tag_name.replace(/^v/, "");
     })
     .catch(function () {});
 </script>
