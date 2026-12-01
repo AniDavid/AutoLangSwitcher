@@ -20,7 +20,8 @@ partial class AutoLangSwitcherContext
         catch { return false; }
     }
 
-    void ShowWelcome()
+    // fresh: a new install, so Start with Windows is suggested; otherwise (--welcome) it shows the current settings.
+    void ShowWelcome(bool fresh)
     {
         Form form = new Form();
         form.Text = "Welcome to " + Title;
@@ -49,17 +50,18 @@ partial class AutoLangSwitcherContext
         CheckBox startupBox = new CheckBox();
         startupBox.Text = "Start with Windows";
         startupBox.AutoSize = true;
-        startupBox.Checked = true;
+        startupBox.Checked = fresh || Startup.IsEnabled;
 
         CheckBox updatesBox = new CheckBox();
         updatesBox.Text = "Check for updates once a day";
         updatesBox.AutoSize = true;
-        updatesBox.Checked = true;
+        updatesBox.Checked = autoUpdateCheck;
 
         CheckBox smartBox = new CheckBox();
         smartBox.Text = "Smart Keyboard Auto Switch: fix words typed in the wrong keyboard language";
         smartBox.AutoSize = true;
         smartBox.Margin = new Padding(3, 12, 3, 0);
+        smartBox.Checked = smartOn;
         Label smartNote = new Label();
         smartNote.AutoSize = true;
         smartNote.MaximumSize = new Size(500, 0);
@@ -70,11 +72,12 @@ partial class AutoLangSwitcherContext
         suggestRadio.Text = "Only suggest (press the fix key to fix the word)";
         suggestRadio.AutoSize = true;
         suggestRadio.Margin = new Padding(20, 3, 3, 0);
-        suggestRadio.Checked = true;
+        suggestRadio.Checked = !smartAuto;
         RadioButton autoRadio = new RadioButton();
         autoRadio.Text = "Fix automatically";
         autoRadio.AutoSize = true;
         autoRadio.Margin = new Padding(20, 0, 3, 3);
+        autoRadio.Checked = smartAuto;
         FlowLayoutPanel keyRow = new FlowLayoutPanel();
         keyRow.AutoSize = true;
         keyRow.Margin = new Padding(17, 3, 3, 0);
@@ -106,7 +109,7 @@ partial class AutoLangSwitcherContext
 
         if (form.ShowDialog() == DialogResult.OK)
         {
-            if (startupBox.Checked) SetStartup(true);
+            if (startupBox.Checked != Startup.IsEnabled) SetStartup(startupBox.Checked);
             SetAutoUpdateCheck(updatesBox.Checked);
             SetSmart(smartBox.Checked, autoRadio.Checked, keyBox.SelectedIndex);
             Log("welcome: start with Windows " + Startup.IsEnabled + ", update checks " + updatesBox.Checked +

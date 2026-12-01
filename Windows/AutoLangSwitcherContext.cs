@@ -49,7 +49,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     bool capsOn = false;
     readonly Icon normalIcon = MakeIcon(false), capsIcon = MakeIcon(true);
 
-    public AutoLangSwitcherContext()
+    public AutoLangSwitcherContext(bool welcome)
     {
         bool firstRun = IsFirstRun();   // before anything creates the data folder
         Load();
@@ -88,13 +88,13 @@ partial class AutoLangSwitcherContext : ApplicationContext
         LoadSmartSettings();
         StartUpdateChecks();
 
-        if (firstRun)
+        if (firstRun || welcome)
         {
             // Once the message loop runs, so the tray icon is up behind the window.
-            Timer welcome = new Timer();
-            welcome.Interval = 500;
-            welcome.Tick += delegate { welcome.Stop(); welcome.Dispose(); ShowWelcome(); };
-            welcome.Start();
+            Timer welcomeTimer = new Timer();
+            welcomeTimer.Interval = 500;
+            welcomeTimer.Tick += delegate { welcomeTimer.Stop(); welcomeTimer.Dispose(); ShowWelcome(firstRun); };
+            welcomeTimer.Start();
         }
     }
 

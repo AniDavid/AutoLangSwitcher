@@ -59,7 +59,7 @@ The **Help** tab in the Settings window (or **Help** in the tray menu) is a full
 
 **Or use the installer:** download [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi) from the [latest release](https://github.com/AniDavid/AutoLangSwitcher/releases/latest) and run it. It installs to `C:\Program Files\AutoLangSwitcher`, adds a Start menu shortcut and starts the app, which shows the Welcome window on a new install. Uninstall it from **Settings → Apps**; this also turns off **Start with Windows**. Your remembered programs in `%APPDATA%` are kept. The installer isn't digitally signed, so Windows shows a SmartScreen warning: click **More info → Run anyway**.
 
-Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .NET Framework 4.8 version (nothing to install) and a .NET 10 version (needs the .NET 10 Desktop Runtime). `AutoLangSwitcher.exe --selftest` runs the built-in checks (GitHub runs them on every push, for Windows and macOS), and `--screenshots <folder>` retakes the Help pictures with example programs.
+Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .NET Framework 4.8 version (nothing to install) and a .NET 10 version (needs the .NET 10 Desktop Runtime). `AutoLangSwitcher.exe --selftest` runs the built-in checks (GitHub runs them on every push, for Windows and macOS), `--screenshots <folder>` retakes the Help pictures with example programs, and `--welcome` shows the first-start Welcome window again (with your current settings).
 
 **Tray menu** (right-click the icon)
 
