@@ -1,6 +1,6 @@
 # AutoLangSwitcher
 
-**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · macOS: build from source (see below)
+**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · macOS: build from source (see below) · **[Download page](https://anidavid.github.io/AutoLangSwitcher/)**
 
 ## Why
 
