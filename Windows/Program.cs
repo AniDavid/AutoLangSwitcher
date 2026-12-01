@@ -32,6 +32,7 @@ static class Program
 
         bool restarted = HasArg(args, "--restarted");    // relaunched by "Restart as administrator"
         bool noElevate = HasArg(args, "--no-elevate");   // never show the admin prompt
+        bool welcome = HasArg(args, "--welcome");        // show the first-start Welcome window anyway (for testing)
 
         // Checks Smart Keyboard Auto Switch; run with the output piped, e.g. AutoLangSwitcher.exe --selftest | more
         if (HasArg(args, "--selftest"))
@@ -61,7 +62,7 @@ static class Program
 
         // Ask for admin rights so layouts can also be switched in apps running as administrator.
         // If the user says No in the UAC prompt, keep running without admin rights.
-        if (!Elevation.IsElevated && !noElevate && Elevation.RelaunchElevated(restarted ? "--restarted" : ""))
+        if (!Elevation.IsElevated && !noElevate && Elevation.RelaunchElevated(((restarted ? "--restarted " : "") + (welcome ? "--welcome" : "")).Trim()))
             return;
 
         bool createdNew;
@@ -79,7 +80,7 @@ static class Program
                 return;
             }
             Application.EnableVisualStyles();
-            Application.Run(new AutoLangSwitcherContext());
+            Application.Run(new AutoLangSwitcherContext(welcome));
         }
     }
 
