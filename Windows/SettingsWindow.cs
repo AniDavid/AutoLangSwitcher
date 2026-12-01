@@ -559,7 +559,7 @@ a { color: #1a5fb4; }
 
 <h1>AutoLangSwitcher</h1>
 <p class='lead'>Remembers the keyboard language you last used in each program, and switches back to it when you return.
-For example: Hebrew in WhatsApp, English in your code editor.</p>
+For example: your own language in WhatsApp, English in your code editor.</p>
 
 <h2>How to use it</h2>
 <p>There is nothing to set up. Just use your computer as usual:</p>
@@ -596,11 +596,11 @@ and right-click to change them together.</td></tr>
 <table>
 <tr><td class='k'>Lock to</td><td>The program gets this language <b>every time</b> it comes to the front. You can still switch while you're in it,
 but that switch isn't remembered: leave and come back, and it's back to the locked language.
-<span class='ex'>Example: lock VS Code to English, so a Hebrew comment doesn't make it Hebrew next time.</span></td></tr>
+<span class='ex'>Example: lock VS Code to English, so a comment written in another language doesn't stick next time.</span></td></tr>
 <tr><td class='k'>Start in</td><td>The program gets this language <b>when it's opened</b> after being closed. While it runs, your switches are
-remembered as usual. <span class='ex'>Example: WhatsApp always opens in Hebrew, even if you last used it in English.</span></td></tr>
+remembered as usual. <span class='ex'>Example: WhatsApp always opens in your own language, even if you last used it in English.</span></td></tr>
 <tr><td class='k'>Both</td><td>A program can have both: it opens in its start language, and every time you come back to it
-it gets the locked one. <span class='ex'>Example: Outlook opens in Hebrew, and is English each time you return to it.</span></td></tr>
+it gets the locked one. <span class='ex'>Example: Outlook opens in your own language, and is English each time you return to it.</span></td></tr>
 </table>
 {IMG:rules}
 <p>Choose <b>None</b> to remove a rule. A program already running when AutoLangSwitcher starts
@@ -609,7 +609,7 @@ gets its start language the first time you switch to it.</p>
 <h2>Smart Keyboard Auto Switch</h2>
 <p class='lead'>Optional, and off unless you turn it on in the General tab.</p>
 {IMG:general}
-<p>Typed <code>akuo</code> when you meant <span class='he'>&#x5E9;&#x5DC;&#x5D5;&#x5DD;</span>? When you finish a word (with <kbd>Space</kbd>,
+<p>Typed <code>ghbdtn</code> when you meant &#x43F;&#x440;&#x438;&#x432;&#x435;&#x442; (Russian), or <code>akuo</code> when you meant <span class='he'>&#x5E9;&#x5DC;&#x5D5;&#x5DD;</span> (Hebrew)? When you finish a word (with <kbd>Space</kbd>,
 punctuation like <code>, . ? !</code>, or <kbd>Enter</kbd>), AutoLangSwitcher checks whether the same keys make a real word in another
 of your keyboard languages. If they do:</p>
 <ul>
@@ -623,20 +623,20 @@ so a chat message is sent already fixed. <kbd>Shift</kbd>+<kbd>Enter</kbd> (a ne
 <ul>
 <li>Fixes a suggested word.</li>
 <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list on the <b>Words</b> tab.</li>
-<li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
+<li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant the Hebrew <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
 your other keyboard language. Press it again to put it back.</li>
 </ul>
 
 <p><b>Good to know</b></p>
 <ul>
-<li>Short words that are real in both languages, like <code>do</code> (<span class='he'>&#x5D2;&#x5DD;</span> on the Hebrew keys), are decided
+<li>Short words that are real in both languages, like English <code>do</code> (<span class='he'>&#x5D2;&#x5DD;</span> on the Hebrew keys), are decided
 by the words around them: <span class='ex'><code>do akuo</code> becomes <span class='he'>&#x5D2;&#x5DD; &#x5E9;&#x5DC;&#x5D5;&#x5DD;</span>, while
 <code>I went to akuo</code> keeps its English <code>to</code>.</span></li>
 <li>Typed <code>hELLO</code> because Caps Lock was on by mistake? It is fixed to <code>Hello</code> and Caps Lock is turned off.</li>
 <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into Windows,
 plus letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
 <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
-<li>An English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
+<li>For Hebrew: an English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
 <li>It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Windows Terminal, PowerShell, cmd and others),
 where keys can be commands and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart switch</b> on the <b>Apps</b> tab.</li>
 </ul>
