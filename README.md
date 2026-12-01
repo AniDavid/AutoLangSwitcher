@@ -4,25 +4,11 @@
 
 ## Why
 
-If you write in more than one language, you probably use a different keyboard language in different programs: Hebrew in WhatsApp or Word, English in your code editor or terminal. Windows and macOS both use one keyboard language for all programs by default. Every time you switch programs you have to check the language and switch it, and you often only notice after typing a line of gibberish.
+If you write in more than one language, you probably use a different keyboard language in different programs: your own language in WhatsApp or Word, English in your code editor or terminal. Windows and macOS both use one keyboard language for all programs by default. Every time you switch programs you have to check the language and switch it, and you often only notice after typing a line of gibberish.
 
 AutoLangSwitcher fixes this. It runs quietly in the background and remembers the last keyboard language you used in each program. When you switch back to that program, it switches the keyboard back for you.
 
 By default it does not read what you type; it only restores each program's language. You can also turn on **Smart Keyboard Auto Switch**, which fixes words typed in the wrong language (see below).
-
-## בעברית
-
-<div dir="rtl">
-
-כותבים גם בעברית וגם באנגלית? AutoLangSwitcher זוכרת את שפת המקלדת האחרונה שבחרתם בכל תוכנה, ומחזירה אותה אוטומטית כשאתם חוזרים לאותה תוכנה. למשל, עברית בוואטסאפ ובוורד, ואנגלית בעורך הקוד ובטרמינל. בלי להקליד שורה של ג'יבריש ולגלות רק אחר כך שהשפה לא נכונה.
-
-אין שום הגדרות. פשוט בוחרים שפה בתוכנה, והיא נזכרת. רוצים שתוכנה תמיד תהיה באנגלית, או שוואטסאפ תמיד ייפתח בעברית? בלשונית Apps אפשר לנעול לתוכנה שפה (עמודת **Locked to**) או לקבוע באיזו שפה היא תיפתח (עמודת **Start in**), או את שניהם. מדריך מלא עם תמונות נמצא בלשונית **Help** (או **Help** בתפריט של הסמל). כברירת מחדל התוכנה לא קוראת את מה שאתם מקלידים.
-
-אפשר גם להפעיל את **Smart Keyboard Auto Switch** (כבוי כברירת מחדל): הקלדתם "akuo" במקום "שלום"? התוכנה תציע לתקן את המילה, או תתקן אותה לבד, ותחליף את שפת המקלדת. כדי לעשות את זה היא קוראת את ההקלדה, אבל לא שומרת ולא שולחת שום דבר.
-
-**להורדה ל-Windows:** [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi), או בשורת הפקודה: `winget install AniDavid.AutoLangSwitcher`. התוכנה בודקת פעם ביום אם יש גרסה חדשה (אפשר לכבות את זה בלשונית General), ואפשר גם לבדוק ידנית דרך **Check for updates...** בתפריט של הסמל. כשיש גרסה חדשה, הפריט בתפריט מתקין אותה דרך winget ומפעיל את התוכנה מחדש. התוכנה עדיין לא חתומה דיגיטלית, ולכן Windows תציג אזהרה. לחצו על **More info** ואז על **Run anyway**.
-
-</div>
 
 ## How to use
 
@@ -36,9 +22,9 @@ It remembers by program, not by window or tab. All browser tabs share one langua
 
 **Language rules** (optional): to give a program a fixed language instead of the last one you used, choose one in its **Start in** or **Locked to** column on the **Apps** tab of the Settings window:
 
-- **Lock to** a language: the program gets it every time it comes to the front. You can still switch while you're in it, but that isn't remembered. For example, lock VS Code to English so a Hebrew comment doesn't stick.
-- **Start in** a language: the program gets it when it's opened after being closed; while it runs, your switches are remembered as usual. For example, WhatsApp always opens in Hebrew.
-- **Both**: a program can have both, for example Outlook opens in Hebrew and is English every time you come back to it. **None** removes a rule.
+- **Lock to** a language: the program gets it every time it comes to the front. You can still switch while you're in it, but that isn't remembered. For example, lock VS Code to English so a comment written in another language doesn't stick.
+- **Start in** a language: the program gets it when it's opened after being closed; while it runs, your switches are remembered as usual. For example, WhatsApp always opens in your own language.
+- **Both**: a program can have both, for example Outlook opens in your own language and is English every time you come back to it. **None** removes a rule.
 
 ![The Apps tab: each program with its language, Start in and Locked to dropdowns, and a Smart switch tick box](Windows/Help/help-apps.png)
 
@@ -88,7 +74,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 
-Typed "akuo" when you meant "שלום"? When you finish a word (with Space, punctuation like `, . ? !`, or Enter), AutoLangSwitcher checks whether the same keys make a real word in another of your installed keyboard languages. If they do, it either suggests the fix (press the **fix key** within 10 seconds to retype the word) or fixes it automatically, whichever you choose. It also switches the keyboard to that language.
+Typed "ghbdtn" when you meant "привет", or "akuo" when you meant "שלום"? When you finish a word (with Space, punctuation like `, . ? !`, or Enter), AutoLangSwitcher checks whether the same keys make a real word in another of your installed keyboard languages. If they do, it either suggests the fix (press the **fix key** within 10 seconds to retype the word) or fixes it automatically, whichever you choose. It also switches the keyboard to that language.
 
 ![The Words tab: My words above the never-change list](Windows/Help/help-words.png)
 
@@ -96,10 +82,10 @@ Typed "akuo" when you meant "שלום"? When you finish a word (with Space, punc
 - In **Fix automatically** mode, a word ended with Enter is fixed before the Enter goes through, so a chat message is sent already fixed. (In suggest mode, words ended with Enter aren't checked, because the message would already be sent. Shift+Enter, a new line in chat apps, is left alone on Windows.)
 
 - It checks words with the spelling dictionaries built into Windows, plus built-in letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish. Only your installed keyboard languages are used, and nothing is downloaded.
-- Short words that are real in both languages (English "do" is the Hebrew word "גם" on the same keys) are decided by context: up to 3 earlier words are fixed together with a clearly wrong word, so "do akuo" becomes "גם שלום", while "I went to akuo" keeps its English "to".
+- Short words that are real in both languages are decided by context: up to 3 earlier words are fixed together with a clearly wrong word. For example, with English and Hebrew keyboards, "do" is also the Hebrew word "גם" on the same keys: "do akuo" becomes "גם שלום", while "I went to akuo" keeps its English "to".
 - Words that aren't in any dictionary, like names, are left alone. If it changes a word you didn't want changed, press the fix key right away to put it back. That word goes on the **Never change these words** list on the **Words** tab, where you can also add or remove words yourself. Slang or a name the dictionary doesn't know goes in **My words**, on the same tab: it's left alone, and fixed when you type it on the wrong keyboard, just like a dictionary word.
-- An English word with a Hebrew prefix or plural ending glued on, like "הwebserver" (the webserver) or "serverים" (servers) typed all on the Hebrew keyboard, is fixed too: only the English part changes, and the keyboard stays in Hebrew. (This needs a Hebrew spelling dictionary, which Windows has; without one, the Hebrew-looking letters may pass as Hebrew.)
-- A word that is real in both languages, like "tbh" typed when you meant "אני", looks right, so nothing is suggested. Press the fix key right after it anyway (before typing anything else) to change it to your other keyboard language; press it again to put it back.
+- For Hebrew: an English word with a Hebrew prefix or plural ending glued on, like "הwebserver" (the webserver) or "serverים" (servers) typed all on the Hebrew keyboard, is fixed too: only the English part changes, and the keyboard stays in Hebrew. (This needs a Hebrew spelling dictionary, which Windows has; without one, the Hebrew-looking letters may pass as Hebrew.)
+- A word that is real in both languages (for example "tbh", typed when you meant the Hebrew "אני") looks right, so nothing is suggested. Press the fix key right after it anyway (before typing anything else) to change it to your other keyboard language; press it again to put it back.
 - It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Xcode, Windows Terminal, PowerShell, Terminal, iTerm and others), where keys can be commands and auto-complete changes the text. You can edit that list on the **Smart switch off** tab, or untick **Smart switch** on the **Apps** tab.
 - Typed "hELLO" because Caps Lock was on by mistake? It's fixed to "Hello" (or suggested) and Caps Lock is turned off. (Windows only: on a Mac, Shift with Caps Lock still types capitals.)
 - To work, it has to read your typing. The letters of the current word stay in memory only until you finish it: nothing is logged or sent, and the only things saved are the never-change list and My words. While the feature is off, AutoLangSwitcher doesn't read your typing at all.
