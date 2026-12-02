@@ -340,7 +340,8 @@ partial class AutoLangSwitcherContext
         Label myLabel = new Label();
         myLabel.AutoSize = true;
         myLabel.MaximumSize = new Size(580, 0);
-        myLabel.Text = "My words: slang, names and other real words the dictionary doesn't know. They are left alone, " +
+        myLabel.Text = "My words: slang, names and other real words the dictionary doesn't know, in any of your languages. " +
+            "Write each word in its own language's letters; one list serves all your keyboards. They are left alone, " +
             "and fixed when typed on the wrong keyboard. One per line.";
         TextBox myBox = new TextBox();
         myBox.Multiline = true;
@@ -635,7 +636,7 @@ by the words around them: <span class='ex'><code>do akuo</code> becomes <span cl
 <li>Typed <code>hELLO</code> because Caps Lock was on by mistake? It is fixed to <code>Hello</code> and Caps Lock is turned off.</li>
 <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into Windows,
 plus letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
-<li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
+<li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab. It is one list for all your keyboard languages: write each word in its own language's letters, and the letters tell AutoLangSwitcher which language it is. For example, add <b>yeet</b> for English, <b>&#x5E1;&#x5D1;&#x5D1;&#x5D4;</b> (sababa) for Hebrew and <b>&#x43D;&#x43E;&#x440;&#x43C;</b> (norm) for Russian. Each is left alone when typed correctly, and fixed when you type it on the wrong keyboard.</li>
 <li>For Hebrew: an English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
 <li>It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Windows Terminal, PowerShell, cmd and others),
 where keys can be commands and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart switch</b> on the <b>Apps</b> tab.</li>

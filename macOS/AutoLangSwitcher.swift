@@ -764,7 +764,8 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
                                          scroll.heightAnchor.constraint(equalToConstant: 100)])
             return (title, scroll, text)
         }
-        let (myTitle, myScroll, myText) = wordList("My words: slang, names and other real words the dictionary doesn't know. " +
+        let (myTitle, myScroll, myText) = wordList("My words: slang, names and other real words the dictionary doesn't know, in any of your languages. " +
+                                                   "Write each word in its own language's letters; one list serves all your keyboards. " +
                                                    "They are left alone, and fixed when typed on the wrong keyboard. One per line.")
         myWordsView = myText
         myText.string = smart.myWordsText
@@ -932,7 +933,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         locks = ["com.apple.Terminal": "ABC", "Mail": "ABC"]
         smart.offApps = Set(SmartSwitch.defaultOffApps.map { $0.lowercased() })
         smart.on = true   // so the General tab shows its options enabled
-        SmartSwitch.myWords = ["\u{05E1}\u{05D1}\u{05D1}\u{05D4}", "\u{05D9}\u{05D0}\u{05DC}\u{05DC}\u{05D4}", "\u{05D0}\u{05D7}\u{05DC}\u{05D4}"]
+        SmartSwitch.myWords = ["yeet", "\u{05E1}\u{05D1}\u{05D1}\u{05D4}", "\u{043D}\u{043E}\u{0440}\u{043C}"]   // English, Hebrew, Russian
         buildSettingsWindow()
         guard let window = settingsWindow, let tabs = settingsTabs, let view = window.contentView else { exit(1) }
         window.appearance = NSAppearance(named: .aqua)   // light, to match the Help page
@@ -1047,7 +1048,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <span class='he'>&#x5D2;&#x5DD; &#x5E9;&#x5DC;&#x5D5;&#x5DD;</span>, while <code>I went to akuo</code> keeps its English <code>to</code>.</li>
         <li>Words that aren't in any dictionary, like names, are left alone. It uses the spelling dictionaries built into macOS, plus letter
         statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish.</li>
-        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab, and it is left alone, and fixed when you type it on the wrong keyboard.</li>
+        <li>Slang or a name the dictionary doesn't know? Add it to <b>My words</b> on the <b>Words</b> tab. It is one list for all your keyboard languages: write each word in its own language's letters, and the letters tell AutoLangSwitcher which language it is. For example, add <b>yeet</b> for English, <b>&#x5E1;&#x5D1;&#x5D1;&#x5D4;</b> (sababa) for Hebrew and <b>&#x43D;&#x43E;&#x440;&#x43C;</b> (norm) for Russian. Each is left alone when typed correctly, and fixed when you type it on the wrong keyboard.</li>
         <li>For Hebrew: an English word with a Hebrew prefix or plural ending glued on, like <span class='he'>&#x5D4;</span><code>webserver</code> (the webserver) or <code>server</code><span class='he'>&#x5D9;&#x5DD;</span> (servers), typed all on the Hebrew keyboard: only the English part is fixed, and the keyboard stays in Hebrew.</li>
         <li>It stays off in code editors and terminals (VS Code, Xcode, JetBrains IDEs, Terminal, iTerm and others), where keys can be commands
         and auto-complete changes the text. Change that on the <b>Smart switch off</b> tab, or by unticking <b>Smart</b> on the <b>Apps</b> tab.</li>
