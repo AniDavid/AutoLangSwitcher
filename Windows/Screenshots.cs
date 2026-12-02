@@ -46,9 +46,9 @@ partial class AutoLangSwitcherContext
         both.Lock = en;
         rules["OUTLOOK.EXE"] = both;
         smartOn = true;   // so the General tab shows its options enabled
-        myWords.Add("סבבה");             // sababa
-        myWords.Add("יאללה");       // yalla
-        myWords.Add("אחלה");             // achla
+        myWords.Add("yeet");                     // one list for all languages: English,
+        myWords.Add("\u05E1\u05D1\u05D1\u05D4");   // Hebrew (sababa)
+        myWords.Add("\u043D\u043E\u0440\u043C");   // and Russian (norm)
         tray.Icon = normalIcon;
 
         ShowSettings();
