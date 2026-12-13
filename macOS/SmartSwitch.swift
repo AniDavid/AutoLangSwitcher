@@ -553,7 +553,7 @@ final class SmartSwitch {
         let filter: [String: Any] = [kTISPropertyInputSourceCategory as String: kTISCategoryKeyboardInputSource as String,
                                      kTISPropertyInputSourceIsSelectCapable as String: true]
         let list = TISCreateInputSourceList(filter as CFDictionary, all)?.takeRetainedValue() as? [TISInputSource] ?? []
-        return list.compactMap { src in
+        return list.compactMap { src -> KeyLayout? in   // typed: Swift before 5.7 cannot infer it
             guard let id = InputSources.property(src, kTISPropertyInputSourceID),
                   let p = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) else { return nil }
             let data = Unmanaged<CFData>.fromOpaque(p).takeUnretainedValue() as Data
