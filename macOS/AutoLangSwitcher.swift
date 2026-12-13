@@ -122,7 +122,6 @@ enum MenuBarIcon {
 
 // MARK: - App
 
-@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     // Names used when the app was called Keyboard Memory.
     static let legacyBundleID = "com.keyboardmemory.app"
@@ -1083,12 +1082,21 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
 }
 
 // MARK: - Main
-// An explicit main actor entry point (built with -parse-as-library): newer Swift compilers
-// reject creating the @MainActor AppDelegate from plain top-level code.
+// An explicit entry point (built with -parse-as-library). Newer compilers want it on the main actor, because
+// AppDelegate is one through NSApplicationDelegate; Swift 5.4 (macOS 11's compiler) has no actors.
+// No async/await, Task or @MainActor elsewhere, for the same reason: timers and hops use DispatchQueue.main.
 
 @main
 struct Main {
-    @MainActor static func main() {
+#if compiler(>=5.5)
+    @MainActor static func main() { AppDelegate.launch() }
+#else
+    static func main() { AppDelegate.launch() }
+#endif
+}
+
+extension AppDelegate {
+    static func launch() {
         let app = NSApplication.shared
         if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest()) }
         let args = CommandLine.arguments

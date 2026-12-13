@@ -15,11 +15,10 @@ private func smartTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: 
                               info: UnsafeMutableRawPointer?) -> Unmanaged<CGEvent>? {
     guard let info = info else { return Unmanaged.passUnretained(event) }
     let me = Unmanaged<SmartSwitch>.fromOpaque(info).takeUnretainedValue()
-    let swallow = MainActor.assumeIsolated { me.handle(type, event) }   // the tap runs on the main run loop
+    let swallow = me.handle(type, event)   // the tap runs on the main run loop
     return swallow ? nil : Unmanaged.passUnretained(event)
 }
 
-@MainActor
 final class SmartSwitch {
     // Keys the user can pick to apply (or undo) a fix; there is no Pause/Break key on a Mac. A letter is
     // matched by what the key types in an enabled layout, so it follows AZERTY and other layouts.
@@ -165,7 +164,7 @@ final class SmartSwitch {
     func spellersReady() -> Bool {
         let missing = Set(layouts.map { $0.lang }).subtracting(warmLangs)
         for lang in missing {
-            Task { @MainActor in _ = Spelling.check(lang, "a"); self.warmLangs.insert(lang) }
+            DispatchQueue.main.async { _ = Spelling.check(lang, "a"); self.warmLangs.insert(lang) }
         }
         return missing.isEmpty
     }
@@ -180,10 +179,7 @@ final class SmartSwitch {
                 app.log("smart switch is waiting for the Accessibility permission (System Settings > Privacy & Security > Accessibility)")
             }
             askedForAccess = true
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                self?.start()
-            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.start() }
             return
         }
         var mask: CGEventMask = 0
@@ -247,7 +243,7 @@ final class SmartSwitch {
         let flags = event.flags
         if isFixKey(code, flags) {
             if fixText != nil {
-                Task { @MainActor in self.applyFix() }
+                DispatchQueue.main.async { self.applyFix() }
                 return true
             }
             // No fix waiting: convert the word just typed anyway ("tbh" typed for the Hebrew word for "I",
@@ -255,7 +251,7 @@ final class SmartSwitch {
             var target: (word: TypedWord, ender: String, pid: pid_t)? = word.isEmpty ? lastWord : nil
             if let c = currentWord() { target = (c.0, "", c.1) }
             if on, !app.paused, let t = target, NSWorkspace.shared.frontmostApplication?.processIdentifier == t.pid {
-                Task { @MainActor in self.forceFix(t.word, ender: t.ender, pid: t.pid) }
+                DispatchQueue.main.async { self.forceFix(t.word, ender: t.ender, pid: t.pid) }
                 return true
             }
         }
@@ -321,7 +317,7 @@ final class SmartSwitch {
         }
         let before = history, count = keyCount
         lastWord = (w, ender, pid)
-        Task { @MainActor in _ = self.check(w, before, pid, count, ender: ender, thenReturn: nil) }
+        DispatchQueue.main.async { _ = self.check(w, before, pid, count, ender: ender, thenReturn: nil) }
         word.removeAll()
         // Punctuation ends the run too, also when its key went into the word as a letter ("akuo,").
         let layout = layouts.first { $0.id == w.source }
@@ -480,8 +476,7 @@ final class SmartSwitch {
             button.imagePosition = .imageLeft
         }
         guard hint != nil else { return }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             if let self = self, Date() >= self.fixUntil { self.setFix(nil) }
         }
     }
@@ -837,7 +832,6 @@ final class SmartSwitch {
 }
 
 // macOS's spelling dictionaries (the ones TextEdit uses), one per language.
-@MainActor
 enum Spelling {
     static var languages: [String: String?] = [:]
 
