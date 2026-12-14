@@ -88,8 +88,9 @@ class CapsBadge : Form
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
         using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
-        BackColor = Color.FromArgb(240, 140, 0);   // the tray icon's Caps Lock orange
-        Opacity = 0.92;   // a layered window needs its opacity set to show at all; also lets the text behind show through a little
+        // See-through background: only the border and the letter show. They are drawn without anti-aliasing,
+        // so no edge pixel is blended with the key color (that would leave a pink fringe).
+        BackColor = TransparencyKey = Color.Magenta;
         SetBig(false);
     }
 
@@ -101,9 +102,8 @@ class CapsBadge : Form
     {
         if (value == big) return;
         big = value;
-        int side = (int)Math.Round((big ? 48 : 20) * scale);
+        int side = (int)Math.Round((big ? 48 : 24) * scale);
         Size = new Size(side, side);
-        using (GraphicsPath path = Rounded(new Rectangle(0, 0, side, side), side / 3)) Region = new Region(path);
         Invalidate();
     }
 
@@ -134,12 +134,18 @@ class CapsBadge : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        using (Font f = new Font("Segoe UI", Height * 0.48f, FontStyle.Bold, GraphicsUnit.Pixel))
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+        Color orange = Color.FromArgb(240, 140, 0);   // the tray icon's Caps Lock orange
+        int w = Math.Max(2, Width / 12);
+        using (Pen pen = new Pen(orange, w))
+        using (GraphicsPath path = Rounded(new Rectangle(w / 2, w / 2, Width - w - 1, Height - w - 1), Width / 3))
+            g.DrawPath(pen, path);
+        using (Font f = new Font("Segoe UI", Height * 0.6f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Brush b = new SolidBrush(orange))
         using (StringFormat sf = new StringFormat())
         {
             sf.Alignment = sf.LineAlignment = StringAlignment.Center;
-            g.DrawString("A", f, Brushes.White, new RectangleF(0, 0, Width, Height), sf);
+            g.DrawString("A", f, b, new RectangleF(0, 0, Width, Height), sf);
         }
     }
 }
