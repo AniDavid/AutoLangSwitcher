@@ -92,6 +92,22 @@
   .note { color: var(--muted); font-size: 0.92rem; margin: 6px 0 0; }
   a { color: var(--accent); }
   [hidden] { display: none; }
+  .history { margin-top: 40px; }
+  .history h2 { font-size: 1.25rem; margin: 0 0 12px; text-align: center; }
+  .history details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 10px;
+    box-shadow: var(--shadow); }
+  .history summary { cursor: pointer; padding: 12px 18px; display: flex; align-items: baseline; gap: 10px; list-style: none; }
+  .history summary::-webkit-details-marker { display: none; }
+  .history summary::before { content: "\203A"; color: var(--muted); font-weight: 700; transition: transform 0.15s; }
+  .history details[open] summary::before { transform: rotate(90deg); }
+  .history summary strong { font-size: 1.05rem; }
+  .history .date { color: var(--muted); font-size: 0.9rem; }
+  .history .latest { font-size: 0.75rem; font-weight: 700; color: var(--accent-text); border-radius: 999px; padding: 1px 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+  .history .notes { padding: 0 20px 14px 38px; font-size: 0.95rem; }
+  .history .notes p, .history .notes ul { margin: 6px 0; }
+  .history .notes ul { padding-left: 20px; }
+  .history .notes ul ul { margin: 2px 0; }
   footer { margin-top: 48px; text-align: center; color: var(--muted); font-size: 0.9rem; }
   footer a { color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -168,6 +184,11 @@
       please <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">report it</a>.</p>
   </section>
 
+  <section class="history" id="history" hidden aria-labelledby="history-title">
+    <h2 id="history-title">Version history</h2>
+    <div id="releases"></div>
+  </section>
+
   <footer>
     <a href="https://github.com/AniDavid/AutoLangSwitcher">User guide and source code</a> ·
     <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">Report a problem</a> ·
@@ -193,11 +214,42 @@
       }).catch(function () {});
     });
   });
-  // The latest version number from GitHub; the page works without it.
-  fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases/latest")
+  // The releases from GitHub, with their notes as HTML (GitHub sanitizes it): the version next to the download
+  // button, and the Version history. The page works without them.
+  fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases?per_page=100",
+        { headers: { Accept: "application/vnd.github.html+json" } })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (j) {
-      if (j && j.tag_name) document.getElementById("version").textContent = "Version " + j.tag_name.replace(/^v/, "");
+    .then(function (list) {
+      if (!list) return;
+      list = list.filter(function (r) { return !r.draft && !r.prerelease; });
+      if (!list.length) return;
+      document.getElementById("version").textContent = "Version " + list[0].tag_name.replace(/^v/, "");
+      var box = document.getElementById("releases");
+      list.forEach(function (r, i) {
+        var d = document.createElement("details");
+        if (i === 0) d.open = true;
+        var s = document.createElement("summary");
+        var name = document.createElement("strong");
+        name.textContent = r.tag_name.replace(/^v/, "");
+        var date = document.createElement("span");
+        date.className = "date";
+        date.textContent = new Date(r.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+        s.appendChild(name);
+        s.appendChild(date);
+        if (i === 0) { var tag = document.createElement("span"); tag.className = "latest"; tag.textContent = "Latest"; s.appendChild(tag); }
+        var notes = document.createElement("div");
+        notes.className = "notes";
+        notes.innerHTML = r.body_html || "";
+        // The install instructions repeated in every release are already on this page.
+        notes.querySelectorAll("p").forEach(function (p) {
+          if (/SmartScreen|winget (install|upgrade)|build\.sh|^To install|^Install:|^\s*(Windows|macOS)\s*$/.test(p.textContent)) p.remove();
+        });
+        notes.querySelectorAll("a").forEach(function (a) { a.target = "_blank"; a.rel = "noopener"; });
+        d.appendChild(s);
+        d.appendChild(notes);
+        box.appendChild(d);
+      });
+      document.getElementById("history").hidden = false;
     })
     .catch(function () {});
 </script>
