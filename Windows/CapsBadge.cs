@@ -13,6 +13,7 @@ partial class AutoLangSwitcherContext
     bool capsBadgeOn = true;
     CapsBadge capsBadge;
     readonly Timer capsBadgeTimer = new Timer();
+    string capsBadgeSeen;   // program and how its text cursor was found, logged when it changes
 
     void LoadCapsBadgeSetting()
     {
@@ -58,8 +59,11 @@ partial class AutoLangSwitcherContext
     {
         Rectangle caret;
         Point at;
-        if (Win32.CaretRect(out caret)) at = new Point(caret.Left, caret.Bottom + 2);   // just under the text cursor
-        else { Point m = Cursor.Position; at = new Point(m.X + 16, m.Y + 20); }        // below-right of the pointer
+        string how = Win32.CaretRect(out caret);
+        if (how != null) at = new Point(caret.Left, caret.Bottom + 2);           // just under the text cursor
+        else { Point m = Cursor.Position; at = new Point(m.X + 16, m.Y + 20); }  // below-right of the pointer
+        string seen = (curExe ?? "?") + ": " + (how ?? "no text cursor found, at the mouse pointer");
+        if (seen != capsBadgeSeen) { capsBadgeSeen = seen; Log("caps badge " + seen); }
         Rectangle screen = Screen.FromPoint(at).WorkingArea;
         Size s = capsBadge.Size;
         at.X = Math.Max(screen.Left, Math.Min(at.X, screen.Right - s.Width));
@@ -134,38 +138,40 @@ static partial class Win32
 
     // The text cursor of the program in front, in screen pixels. First the classic caret (Notepad, Word,
     // Outlook), then the accessibility caret, which Chrome, Edge and Electron apps (WhatsApp, Teams) report.
-    public static bool CaretRect(out Rectangle caret)
+    // Returns how it was found, or null.
+    public static string CaretRect(out Rectangle caret)
     {
         caret = Rectangle.Empty;
         IntPtr front = GetForegroundWindow();
-        if (front == IntPtr.Zero) return false;
+        if (front == IntPtr.Zero) return null;
         uint pid;
         GUITHREADINFO gi = new GUITHREADINFO();
         gi.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
-        if (!GetGUIThreadInfo(GetWindowThreadProcessId(front, out pid), ref gi)) return false;
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(front, out pid), ref gi)) return null;
         if (gi.hwndCaret != IntPtr.Zero)
         {
             Point p = new Point(gi.rcCaret.Left, gi.rcCaret.Top);
             if (ClientToScreen(gi.hwndCaret, ref p))
             {
                 caret = new Rectangle(p, new Size(gi.rcCaret.Right - gi.rcCaret.Left, gi.rcCaret.Bottom - gi.rcCaret.Top));
-                return true;
+                return "text cursor (caret)";
             }
         }
         object acc = null;
         try
         {
             IntPtr target = gi.hwndFocus != IntPtr.Zero ? gi.hwndFocus : front;
-            if (AccessibleObjectFromWindow(target, OBJID_CARET, ref IID_IAccessible, out acc) != 0 || acc == null) return false;
+            if (AccessibleObjectFromWindow(target, OBJID_CARET, ref IID_IAccessible, out acc) != 0 || acc == null) return null;
             object[] args = { 0, 0, 0, 0, 0 };   // left, top, width, height (out), and CHILDID_SELF
             ParameterModifier outs = new ParameterModifier(5);
             for (int i = 0; i < 4; i++) outs[i] = true;
             acc.GetType().InvokeMember("accLocation", BindingFlags.InvokeMethod, null, acc, args,
                 new ParameterModifier[] { outs }, null, null);
             caret = new Rectangle((int)args[0], (int)args[1], (int)args[2], (int)args[3]);
-            return caret.Width > 0 || caret.Height > 0;   // an empty one means "no text cursor here"
+            // An empty one means "no text cursor here".
+            return caret.Width > 0 || caret.Height > 0 ? "text cursor (accessibility)" : null;
         }
-        catch { return false; }
+        catch { return null; }
         finally { if (acc != null && Marshal.IsComObject(acc)) Marshal.ReleaseComObject(acc); }
     }
 }
