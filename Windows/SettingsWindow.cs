@@ -294,6 +294,13 @@ partial class AutoLangSwitcherContext
         updatesBox.CheckedChanged += delegate { SetAutoUpdateCheck(updatesBox.Checked); };
         general.Controls.Add(updatesBox);
 
+        CheckBox capsBox = new CheckBox();
+        capsBox.Text = "Show an orange A next to the text cursor while Caps Lock is on";
+        capsBox.AutoSize = true;
+        capsBox.Checked = capsBadgeOn;
+        capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
+        general.Controls.Add(capsBox);
+
         CheckBox smartBox = new CheckBox();
         smartBox.Text = "Smart Keyboard Auto Switch: fix words typed in the wrong keyboard language";
         smartBox.AutoSize = true;
@@ -665,7 +672,7 @@ keep their language: use <b>Restart as administrator</b> on the General tab.</p>
 <li>A program keeps getting the wrong language? Open the Log tab right after it happens, click <b>Copy all</b>, and paste it into
 <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>an issue on GitHub</a>.</li>
 <li><b>Pause</b> it from the tray menu to switch languages by hand for a while.</li>
-<li>While Caps Lock is on, the tray keyboard turns orange and shows a capital <b>A</b>.</li>
+<li>While Caps Lock is on, the tray keyboard turns orange and shows a capital <b>A</b>, and a small orange <b>A</b> appears under the text cursor. In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window instead. To hide that one, untick <b>Show an orange A next to the text cursor</b> on the <b>General</b> tab.</li>
 <li><b>Check for updates...</b> in the tray menu asks GitHub for the latest version. It also checks once a day by itself, unless you untick
 that on the General tab. Only the version number is fetched; nothing is sent. When there is a newer version, the item becomes
 <b>Install version...</b>: it upgrades with winget and starts AutoLangSwitcher again (a copy built with build.bat opens the download page instead).</li>
