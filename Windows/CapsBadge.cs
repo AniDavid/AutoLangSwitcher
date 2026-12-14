@@ -6,8 +6,8 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-// Caps Lock badge: while Caps Lock is on, a small orange "A" sits under the text cursor (or next to the mouse
-// pointer when the program doesn't say where its text cursor is). Turned on or off on the General tab.
+// Caps Lock badge: while Caps Lock is on, a small orange "A" sits under the text cursor (or, bigger, at the bottom
+// middle of the window when the program doesn't say where its text cursor is). Turned on or off on the General tab.
 partial class AutoLangSwitcherContext
 {
     bool capsBadgeOn = true;
@@ -57,15 +57,20 @@ partial class AutoLangSwitcherContext
 
     void MoveCapsBadge()
     {
-        Rectangle caret;
+        Rectangle caret, window;
         Point at;
         string how = Win32.CaretRect(out caret);
-        if (how != null) at = new Point(caret.Left, caret.Bottom + 2);           // just under the text cursor
-        else { Point m = Cursor.Position; at = new Point(m.X + 16, m.Y + 20); }  // below-right of the pointer
-        string seen = (curExe ?? "?") + ": " + (how ?? "no text cursor found, at the mouse pointer");
+        capsBadge.SetBig(how == null);
+        Size s = capsBadge.Size;
+        if (how != null) at = new Point(caret.Left, caret.Bottom + 2);   // just under the text cursor
+        else if (Win32.WindowRect(Win32.GetForegroundWindow(), out window))
+            // No text cursor known (WhatsApp, or a page without a text box): big, at the bottom middle of the
+            // window, a little above the bottom edge where chat programs have their message box.
+            at = new Point(window.Left + (window.Width - s.Width) / 2, window.Bottom - s.Height - s.Height * 2);
+        else { capsBadge.Hide(); return; }
+        string seen = (curExe ?? "?") + ": " + (how ?? "no text cursor found, big badge at the bottom of the window");
         if (seen != capsBadgeSeen) { capsBadgeSeen = seen; Log("caps badge " + seen); }
         Rectangle screen = Screen.FromPoint(at).WorkingArea;
-        Size s = capsBadge.Size;
         at.X = Math.Max(screen.Left, Math.Min(at.X, screen.Right - s.Width));
         at.Y = Math.Max(screen.Top, Math.Min(at.Y, screen.Bottom - s.Height));
         if (capsBadge.Location != at) capsBadge.Location = at;
@@ -82,12 +87,24 @@ class CapsBadge : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
-        int side;
-        using (Graphics g = CreateGraphics()) side = (int)Math.Round(20 * g.DpiX / 96f);
-        Size = new Size(side, side);
+        using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
         BackColor = Color.FromArgb(240, 140, 0);   // the tray icon's Caps Lock orange
         Opacity = 0.92;   // a layered window needs its opacity set to show at all; also lets the text behind show through a little
+        SetBig(false);
+    }
+
+    readonly float scale;
+    bool big = true;
+
+    // Small next to the text cursor; big when it stands alone at a fixed spot.
+    public void SetBig(bool value)
+    {
+        if (value == big) return;
+        big = value;
+        int side = (int)Math.Round((big ? 48 : 20) * scale);
+        Size = new Size(side, side);
         using (GraphicsPath path = Rounded(new Rectangle(0, 0, side, side), side / 3)) Region = new Region(path);
+        Invalidate();
     }
 
     static GraphicsPath Rounded(Rectangle r, int d)
@@ -138,6 +155,16 @@ static partial class Win32
 
     // The text cursor of the program in front, in screen pixels. First the classic caret (Notepad, Word,
     // Outlook), then the accessibility caret, which Chrome, Edge and Electron apps (WhatsApp, Teams) report.
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+
+    public static bool WindowRect(IntPtr hwnd, out Rectangle r)
+    {
+        RECT w = new RECT();
+        bool ok = hwnd != IntPtr.Zero && GetWindowRect(hwnd, out w);
+        r = ok ? Rectangle.FromLTRB(w.Left, w.Top, w.Right, w.Bottom) : Rectangle.Empty;
+        return ok && r.Width > 0 && r.Height > 0;
+    }
+
     // Returns how it was found, or null.
     public static string CaretRect(out Rectangle caret)
     {

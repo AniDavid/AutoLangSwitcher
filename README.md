@@ -58,7 +58,7 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
 
-While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **A**, and a small orange **A** appears under the text cursor (or next to the mouse pointer in programs that don't say where their text cursor is). To hide it, untick **Show an orange A next to the text cursor while Caps Lock is on** on the **General** tab.
+While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **A**, and a small orange **A** appears under the text cursor. In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window instead. To hide it, untick **Show an orange A next to the text cursor while Caps Lock is on** on the **General** tab.
 
 **Settings window**
 
