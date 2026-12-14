@@ -32,8 +32,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>CFBundleIdentifier</key>       <string>com.autolangswitcher.app</string>
     <key>CFBundleExecutable</key>       <string>AutoLangSwitcher</string>
     <key>CFBundlePackageType</key>      <string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.4.4</string>
-    <key>CFBundleVersion</key>          <string>16</string>
+    <key>CFBundleShortVersionString</key><string>1.5.0</string>
+    <key>CFBundleVersion</key>          <string>17</string>
     <key>LSMinimumSystemVersion</key>   <string>11.0</string>
     <key>LSUIElement</key>              <true/>
 </dict>
