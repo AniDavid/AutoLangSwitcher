@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 // Win32 declarations and the small helpers built directly on them.
-static class Win32
+static partial class Win32
 {
     public delegate void WinEventDelegate(IntPtr hWinEventHook, uint eventType, IntPtr hwnd,
         int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);

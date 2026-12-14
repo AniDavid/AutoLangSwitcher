@@ -58,14 +58,14 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
 
-While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **A**.
+While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **A**, and a small orange **A** appears under the text cursor (or next to the mouse pointer in programs that don't say where their text cursor is). To hide it, untick **Show an orange A next to the text cursor while Caps Lock is on** on the **General** tab.
 
 **Settings window**
 
 | Tab | What it shows |
 |---|---|
 | **Apps** | Each remembered program, by name, with its language. Pick a language in the **Start in** and **Locked to** columns, and tick or untick **Smart switch** to turn Smart Keyboard Auto Switch on or off there. **Right-click** a program to forget it, or select several (Ctrl+click) and right-click to change them together. **Remove all** forgets every program. |
-| **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
+| **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, the Caps Lock badge at the text cursor, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
 | **Smart switch off** | The programs where Smart Keyboard Auto Switch stays off, one exe name per line. Code editors and terminals are on it to start with. |
 | **Words** | **My words**: slang, names and other real words the dictionary doesn't know, in any of your languages (one list, each word in its own letters), so they are left alone and fixed when typed on the wrong keyboard. Below it, **Never change these words**: words to leave exactly as typed. |
 | **Settings file** | The saved list, exactly as stored on disk. |

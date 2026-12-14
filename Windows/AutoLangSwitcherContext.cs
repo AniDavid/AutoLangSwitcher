@@ -75,6 +75,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
         Log("started " + (Elevation.IsElevated ? "as administrator" : "WITHOUT admin rights") + ", " + map.Count +
             " app(s) loaded, focus hook " + (hook != IntPtr.Zero ? "OK" : "FAILED"));
 
+        LoadCapsBadgeSetting();
+
         // Poll the active app's layout so changes (Alt+Shift, Win+Space) are remembered
         pollTimer.Interval = 300;
         pollTimer.Tick += delegate { UpdateCapsLock(); Poll(); };
@@ -327,7 +329,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         UpdateTooltip();
     }
 
-    // Caps Lock indicator: orange keyboard in the tray while it is on.
+    // Caps Lock indicator: orange keyboard in the tray while it is on, and the badge at the text cursor.
     void UpdateCapsLock()
     {
         bool on = Control.IsKeyLocked(Keys.CapsLock);
@@ -335,6 +337,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         capsOn = on;
         tray.Icon = on ? capsIcon : normalIcon;
         UpdateTooltip();
+        UpdateCapsBadge();
     }
 
     void UpdateTooltip()

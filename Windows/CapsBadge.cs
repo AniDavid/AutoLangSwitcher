@@ -1,0 +1,171 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// Caps Lock badge: while Caps Lock is on, a small orange "A" sits under the text cursor (or next to the mouse
+// pointer when the program doesn't say where its text cursor is). Turned on or off on the General tab.
+partial class AutoLangSwitcherContext
+{
+    bool capsBadgeOn = true;
+    CapsBadge capsBadge;
+    readonly Timer capsBadgeTimer = new Timer();
+
+    void LoadCapsBadgeSetting()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                if (k != null) capsBadgeOn = Convert.ToInt32(k.GetValue("CapsBadge", 1)) == 1;
+        }
+        catch (Exception ex) { Log("could not read the Caps Lock badge setting: " + ex.Message); }
+        capsBadgeTimer.Interval = 100;   // follows the text cursor while it moves
+        capsBadgeTimer.Tick += delegate { MoveCapsBadge(); };
+    }
+
+    void SetCapsBadge(bool on)
+    {
+        capsBadgeOn = on;
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                k.SetValue("CapsBadge", on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception ex) { Log("could not save the Caps Lock badge setting: " + ex.Message); }
+        UpdateCapsBadge();
+    }
+
+    // Called when Caps Lock or the setting changes.
+    void UpdateCapsBadge()
+    {
+        if (capsOn && capsBadgeOn)
+        {
+            if (capsBadge == null) capsBadge = new CapsBadge();
+            MoveCapsBadge();
+            capsBadgeTimer.Start();
+        }
+        else
+        {
+            capsBadgeTimer.Stop();
+            if (capsBadge != null) capsBadge.Hide();
+        }
+    }
+
+    void MoveCapsBadge()
+    {
+        Rectangle caret;
+        Point at;
+        if (Win32.CaretRect(out caret)) at = new Point(caret.Left, caret.Bottom + 2);   // just under the text cursor
+        else { Point m = Cursor.Position; at = new Point(m.X + 16, m.Y + 20); }        // below-right of the pointer
+        Rectangle screen = Screen.FromPoint(at).WorkingArea;
+        Size s = capsBadge.Size;
+        at.X = Math.Max(screen.Left, Math.Min(at.X, screen.Right - s.Width));
+        at.Y = Math.Max(screen.Top, Math.Min(at.Y, screen.Bottom - s.Height));
+        if (capsBadge.Location != at) capsBadge.Location = at;
+        if (!capsBadge.Visible) capsBadge.Show();
+    }
+}
+
+// The badge window: topmost, never takes focus, and clicks go through it.
+class CapsBadge : Form
+{
+    public CapsBadge()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        int side;
+        using (Graphics g = CreateGraphics()) side = (int)Math.Round(20 * g.DpiX / 96f);
+        Size = new Size(side, side);
+        BackColor = Color.FromArgb(240, 140, 0);   // the tray icon's Caps Lock orange
+        Opacity = 0.92;   // a layered window needs its opacity set to show at all; also lets the text behind show through a little
+        using (GraphicsPath path = Rounded(new Rectangle(0, 0, side, side), side / 3)) Region = new Region(path);
+    }
+
+    static GraphicsPath Rounded(Rectangle r, int d)
+    {
+        GraphicsPath path = new GraphicsPath();
+        path.AddArc(r.Left, r.Top, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            // WS_EX_TOOLWINDOW (no Alt+Tab) | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT (click-through) | WS_EX_LAYERED
+            cp.ExStyle |= 0x80 | 0x08000000 | 0x20 | 0x80000;
+            return cp;
+        }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using (Font f = new Font("Segoe UI", Height * 0.48f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (StringFormat sf = new StringFormat())
+        {
+            sf.Alignment = sf.LineAlignment = StringAlignment.Center;
+            g.DrawString("A", f, Brushes.White, new RectangleF(0, 0, Width, Height), sf);
+        }
+    }
+}
+
+static partial class Win32
+{
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref Point p);
+    [DllImport("oleacc.dll")]
+    static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid,
+        [MarshalAs(UnmanagedType.IDispatch)] out object acc);
+    const uint OBJID_CARET = 0xFFFFFFF8;
+    static Guid IID_IAccessible = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71");
+
+    // The text cursor of the program in front, in screen pixels. First the classic caret (Notepad, Word,
+    // Outlook), then the accessibility caret, which Chrome, Edge and Electron apps (WhatsApp, Teams) report.
+    public static bool CaretRect(out Rectangle caret)
+    {
+        caret = Rectangle.Empty;
+        IntPtr front = GetForegroundWindow();
+        if (front == IntPtr.Zero) return false;
+        uint pid;
+        GUITHREADINFO gi = new GUITHREADINFO();
+        gi.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(front, out pid), ref gi)) return false;
+        if (gi.hwndCaret != IntPtr.Zero)
+        {
+            Point p = new Point(gi.rcCaret.Left, gi.rcCaret.Top);
+            if (ClientToScreen(gi.hwndCaret, ref p))
+            {
+                caret = new Rectangle(p, new Size(gi.rcCaret.Right - gi.rcCaret.Left, gi.rcCaret.Bottom - gi.rcCaret.Top));
+                return true;
+            }
+        }
+        object acc = null;
+        try
+        {
+            IntPtr target = gi.hwndFocus != IntPtr.Zero ? gi.hwndFocus : front;
+            if (AccessibleObjectFromWindow(target, OBJID_CARET, ref IID_IAccessible, out acc) != 0 || acc == null) return false;
+            object[] args = { 0, 0, 0, 0, 0 };   // left, top, width, height (out), and CHILDID_SELF
+            ParameterModifier outs = new ParameterModifier(5);
+            for (int i = 0; i < 4; i++) outs[i] = true;
+            acc.GetType().InvokeMember("accLocation", BindingFlags.InvokeMethod, null, acc, args,
+                new ParameterModifier[] { outs }, null, null);
+            caret = new Rectangle((int)args[0], (int)args[1], (int)args[2], (int)args[3]);
+            return caret.Width > 0 || caret.Height > 0;   // an empty one means "no text cursor here"
+        }
+        catch { return false; }
+        finally { if (acc != null && Marshal.IsComObject(acc)) Marshal.ReleaseComObject(acc); }
+    }
+}
