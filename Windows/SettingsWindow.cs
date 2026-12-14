@@ -491,26 +491,12 @@ partial class AutoLangSwitcherContext
         TabPage logTab = MakeTab("Log", logBox, MakeButtonBar(refreshLog, copyLog, clearLog));
         logTab.Controls[1].Controls.Add(legend);   // the legend sits next to the buttons
 
-        // ---- Help
-        WebBrowser help = new WebBrowser();
-        help.Dock = DockStyle.Fill;
-        help.AllowWebBrowserDrop = false;
-        help.IsWebBrowserContextMenuEnabled = false;
-        help.ScriptErrorsSuppressed = true;
-        help.WebBrowserShortcutsEnabled = true;   // Ctrl+C and Ctrl+A still work
-        help.DocumentText = WithHelpImages(HelpHtml.Replace("{FIXKEY}", WebUtility.HtmlEncode(FixKeyName)));
-        // Web links open in the default browser, not inside the tab.
-        help.Navigating += delegate(object sender, WebBrowserNavigatingEventArgs e)
-        {
-            if (e.Url.Scheme != "http" && e.Url.Scheme != "https") return;
-            e.Cancel = true;
-            try { Process.Start(e.Url.ToString()); }
-            catch (Exception ex) { Log("could not open " + e.Url + ": " + ex.Message); }
-        };
-        TabPage helpTab = MakeTab("Help", help, null);
+        // ---- Help and What's new
+        TabPage helpTab = MakeTab("Help", MakePage(WithHelpImages(HelpHtml.Replace("{FIXKEY}", WebUtility.HtmlEncode(FixKeyName)))), null);
+        TabPage newTab = MakeTab("What's new", MakePage(WhatsNewHtml), null);
 
         TabPage wordsTab = MakeTab("Words", wordLists, null);
-        tabs.TabPages.AddRange(new TabPage[] { appsTab, generalTab, offTab, wordsTab, fileTab, logTab, helpTab });
+        tabs.TabPages.AddRange(new TabPage[] { appsTab, generalTab, offTab, wordsTab, fileTab, logTab, newTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
         tabs.SelectedIndexChanged += delegate
         {
@@ -680,6 +666,26 @@ that on the General tab. Only the version number is fetched; nothing is sent. Wh
 </body></html>";
 
     // A tab with the main control filling it and an optional button bar along the bottom.
+    // A read-only HTML page (Internet Explorer engine) whose web links open in the default browser.
+    WebBrowser MakePage(string html)
+    {
+        WebBrowser page = new WebBrowser();
+        page.Dock = DockStyle.Fill;
+        page.AllowWebBrowserDrop = false;
+        page.IsWebBrowserContextMenuEnabled = false;
+        page.ScriptErrorsSuppressed = true;
+        page.WebBrowserShortcutsEnabled = true;   // Ctrl+C and Ctrl+A still work
+        page.DocumentText = html;
+        page.Navigating += delegate(object sender, WebBrowserNavigatingEventArgs e)
+        {
+            if (e.Url.Scheme != "http" && e.Url.Scheme != "https") return;
+            e.Cancel = true;
+            try { Process.Start(e.Url.ToString()); }
+            catch (Exception ex) { Log("could not open " + e.Url + ": " + ex.Message); }
+        };
+        return page;
+    }
+
     static TabPage MakeTab(string text, Control main, Control buttons)
     {
         TabPage tab = new TabPage(text);

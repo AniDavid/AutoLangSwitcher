@@ -1,0 +1,91 @@
+// The What's new tab: the latest version's changes, then the history. Newest first; add an entry with each release.
+// Windows changes only (the Mac app has its own). Plain ASCII: other letters are written as HTML entities.
+partial class AutoLangSwitcherContext
+{
+    const string WhatsNewHtml = @"<!DOCTYPE html>
+<html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'>
+<style>
+body { font-family: 'Segoe UI', sans-serif; font-size: 10pt; color: #222; margin: 14px 18px; line-height: 1.45; }
+h1 { font-size: 15pt; font-weight: 600; margin: 0 0 4px; color: #1a5fb4; }
+h2 { font-size: 11.5pt; font-weight: 600; margin: 22px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #ddd; color: #1a5fb4; }
+.date { color: #777; font-weight: normal; font-size: 9.5pt; }
+.latest { background: #eef5fd; border-left: 3px solid #1a5fb4; padding: 4px 12px 6px; margin: 8px 0 4px; }
+ul { margin: 6px 0; padding-left: 22px; }
+li { margin: 3px 0; }
+</style></head><body>
+
+<h1>What's new in 1.5.0</h1>
+<div class='latest'><ul>
+<li><b>Caps Lock badge:</b> while Caps Lock is on, an orange <b>A</b> appears under the text cursor, so you see it where you type.
+In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window.
+Turn it off on the <b>General</b> tab.</li>
+<li><b>What's new</b> tab: this page.</li>
+</ul></div>
+
+<h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.4.4 <span class='date'>December 3, 2026</span></h2>
+<ul><li>Words tab and Help: <b>My words</b> is one list for all your keyboard languages; write each word in its own language's letters.</li></ul>
+
+<h2>1.4.3 <span class='date'>December 1, 2026</span></h2>
+<ul><li>Help uses examples in several languages: AutoLangSwitcher works with any keyboard languages.</li></ul>
+
+<h2>1.4.2 <span class='date'>December 1, 2026</span></h2>
+<ul><li><b>Welcome window</b> on first start: a new install asks for the main settings. Upgrades keep your settings, so it shows only once.</li></ul>
+
+<h2>1.4.1 <span class='date'>November 30, 2026</span></h2>
+<ul><li><b>Updates install themselves:</b> <b>Install version X...</b> in the tray menu upgrades with winget and starts AutoLangSwitcher again.</li></ul>
+
+<h2>1.4.0 <span class='date'>November 30, 2026</span></h2>
+<ul>
+<li><b>My words:</b> slang, names and other words the dictionary doesn't know are left alone, and fixed when typed on the wrong keyboard.</li>
+<li>Hebrew prefixes and plural endings on English words are fixed too (only the English part changes).</li>
+<li>New <b>Words</b> tab for My words and the never-change list.</li>
+</ul>
+
+<h2>1.3.2 and 1.3.1 <span class='date'>November 21, 2026</span></h2>
+<ul><li>Words typed with Caps Lock on in the wrong language are fixed, and Caps Lock is turned off.</li></ul>
+
+<h2>1.3.0 <span class='date'>November 21, 2026</span></h2>
+<ul>
+<li><b>Language rules:</b> <b>Locked to</b> gives a program the same language every time it comes to the front; <b>Start in</b> gives it a language when it opens.</li>
+<li>A clearer <b>Apps</b> tab: programs by name, with dropdowns for the rules and a Smart switch tick box.</li>
+<li><b>Help</b> in the tray menu, and the Help tab became a full manual with pictures.</li>
+<li>Sharp text on scaled screens (125%, 150%).</li>
+</ul>
+
+<h2>1.2.2 <span class='date'>November 19, 2026</span></h2>
+<ul><li><b>Check for updates</b> in the tray menu, and once a day by itself (can be turned off on the General tab).</li></ul>
+
+<h2>1.2.1 <span class='date'>November 19, 2026</span></h2>
+<ul>
+<li><b>Force fix:</b> press the fix key right after a word that is real in both languages to change it anyway.</li>
+<li>Smart switch stays off in code editors and terminals; the list is on the new <b>Smart switch off</b> tab.</li>
+<li>Several fixes for the fix key, the never-change list and Enter.</li>
+</ul>
+
+<h2>1.2.0 <span class='date'>November 18, 2026</span></h2>
+<ul>
+<li>Words followed by punctuation are checked too, and in Fix automatically mode a word is fixed before Enter sends the message.</li>
+<li>Choose your fix key; the same key undoes a fix. A fix you undo goes on the never-change list.</li>
+<li>&quot;hELLO&quot;, typed with Caps Lock on by mistake, becomes &quot;Hello&quot;.</li>
+<li>Works with any keyboard layout (AZERTY, QWERTZ, Dvorak...).</li>
+</ul>
+
+<h2>1.1.0 <span class='date'>November 18, 2026</span></h2>
+<ul><li><b>Smart Keyboard Auto Switch:</b> words typed on the wrong keyboard are suggested for fixing, or fixed automatically. Off by default.</li></ul>
+
+<h2>1.0.3 <span class='date'>November 15, 2026</span></h2>
+<ul><li>The tray icon turns orange and shows a capital A while Caps Lock is on.</li></ul>
+
+<h2>1.0.1 and 1.0.2 <span class='date'>November 15, 2026</span></h2>
+<ul>
+<li>The <b>Settings</b> window, with tabs for programs, settings, the log and Help.</li>
+<li>A language chosen from the taskbar is remembered, and switching is more reliable in programs like WhatsApp.</li>
+</ul>
+
+<h2>1.0.0 <span class='date'>November 13, 2026</span></h2>
+<ul><li>First release: remembers the keyboard language of each program and switches back to it.</li></ul>
+
+</body></html>";
+}
