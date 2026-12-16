@@ -189,6 +189,11 @@ extension AppDelegate: NSMenuDelegate {
         check(wanted(lock: en, start: he, launched: false, remembered: he) == en, "with both rules, back in front it gets the locked one")
         check(wanted(lock: nil, start: nil, launched: true, remembered: en) == en && wanted(lock: nil, start: nil, launched: false, remembered: nil) == nil,
               "no rule: the remembered input source, as before")
+        check(isInstalled("/Applications/AutoLangSwitcher.app") && isInstalled("/Users/me/Applications/AutoLangSwitcher.app"),
+              "login: an installed app can start at login")
+        check(!isInstalled("/Volumes/AutoLangSwitcher/AutoLangSwitcher.app")
+              && !isInstalled("/private/var/folders/x/T/AppTranslocation/1-2/d/AutoLangSwitcher.app"),
+              "login: an app opened from the DMG waits until it is installed")
         return fails
     }
 }
