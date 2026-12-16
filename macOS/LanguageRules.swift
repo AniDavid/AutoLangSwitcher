@@ -44,12 +44,15 @@ extension AppDelegate: NSMenuDelegate {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
               let id = app.bundleIdentifier ?? app.executableURL?.lastPathComponent else { return }
         launched.insert(id)
+        if Browsers.ids.contains(id) { sitesSeen.removeAll() }   // websites' Start in applies again
         if app.isActive { handleActivation(app) }
     }
 
     // Apps tab: the menu for the selected apps. A right-click on an app that isn't selected selects just that one.
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard let table = appsTable, menu === table.menu else { return }
+        guard let table = [appsTable, sitesTable].compactMap({ $0 }).first(where: { $0.menu === menu }) else { return }
+        menuTable = table
+        let sites = table === sitesTable
         menu.removeAllItems()
         let clicked = table.clickedRow
         if clicked >= 0 && !table.selectedRowIndexes.contains(clicked) {
@@ -79,16 +82,20 @@ extension AppDelegate: NSMenuDelegate {
             none.state = now == "" ? .on : .off
             sub.addItem(none)
             item.submenu = sub
+            if sites && !sitesOn { sub.items.forEach { $0.isEnabled = false } }   // websites' rules do nothing while off
             menu.addItem(item)
         }
+        if !sites {
+            menu.addItem(.separator())
+            let allOff = apps.allSatisfy { smart.isOff($0) }
+            let toggle = NSMenuItem(title: allOff ? "Turn smart switch on here" : "Turn smart switch off here",
+                                    action: allOff ? #selector(smartOnForSelected) : #selector(smartOffForSelected), keyEquivalent: "")
+            toggle.target = self
+            menu.addItem(toggle)
+        }
         menu.addItem(.separator())
-        let allOff = apps.allSatisfy { smart.isOff($0) }
-        let toggle = NSMenuItem(title: allOff ? "Turn smart switch on here" : "Turn smart switch off here",
-                                action: allOff ? #selector(smartOnForSelected) : #selector(smartOffForSelected), keyEquivalent: "")
-        toggle.target = self
-        menu.addItem(toggle)
-        menu.addItem(.separator())
-        let forget = NSMenuItem(title: apps.count == 1 ? "Forget this app" : "Forget these apps",
+        let what = sites ? (apps.count == 1 ? "website" : "websites") : (apps.count == 1 ? "app" : "apps")
+        let forget = NSMenuItem(title: (apps.count == 1 ? "Forget this " : "Forget these ") + what,
                                 action: #selector(removeSelectedApps), keyEquivalent: "")
         forget.target = self
         menu.addItem(forget)
@@ -135,8 +142,11 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     @objc func rulePopupChanged(_ popup: NSPopUpButton) {
-        guard popup.tag < appRows.count else { return }
-        setRule([appRows[popup.tag].app], lock: popup.identifier?.rawValue == "lock", popup.selectedItem?.representedObject as? String)
+        var v: NSView? = popup
+        while v != nil && !(v is NSTableView) { v = v?.superview }
+        let list = rows(v as? NSTableView)
+        guard popup.tag < list.count else { return }
+        setRule([list[popup.tag].app], lock: popup.identifier?.rawValue == "lock", popup.selectedItem?.representedObject as? String)
         tintRuleCell(popup)
     }
 
@@ -146,13 +156,14 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func selectedApps() -> [String] {
-        guard let table = appsTable else { return [] }
-        return table.selectedRowIndexes.filter { $0 < appRows.count }.map { appRows[$0].app }
+        guard let table = menuTable ?? appsTable else { return [] }
+        let list = rows(table)
+        return table.selectedRowIndexes.filter { $0 < list.count }.map { list[$0].app }
     }
 
     // Double-click an app: the same menu, at the pointer.
-    @objc func appDoubleClicked() {
-        guard let table = appsTable, let menu = table.menu, table.clickedRow >= 0, let event = NSApp.currentEvent else { return }
+    @objc func appDoubleClicked(_ table: NSTableView) {
+        guard let menu = table.menu, table.clickedRow >= 0, let event = NSApp.currentEvent else { return }
         NSMenu.popUpContextMenu(menu, with: event, for: table)
     }
 

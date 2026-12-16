@@ -138,7 +138,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var locks: [String: String] = [:]    // app bundle id -> input source it is locked to (LanguageRules.swift)
     var starts: [String: String] = [:]   // app bundle id -> input source it starts in
     var launched = Set<String>()         // apps opened that haven't come to the front yet
-    var currentApp: String?
+    var currentApp: String?              // what the input source is remembered by: the app, or in a browser the website
+    // Websites in browsers (Browsers.swift)
+    var sitesOn = true                   // General tab; off: a browser is one app, as before
+    var browser: String?                 // the browser in front, if one is
+    var browserPid: pid_t = 0
+    var browserTitle: String?            // when it changes (another tab or page), the website is read again
+    var browserSite: String?             // the website shown, or the browser if none
+    var browserPrivate = false           // a private window: nothing is remembered from it
+    var sitesSeen = Set<String>()        // websites shown since a browser was opened, for their Start in rule
+    var addedSites = Set<String>()       // typed on the Sites tab, with no language or rule yet
+    var askedForAccess = false
     var paused = false
     var capsOn = false
     let normalIcon = MenuBarIcon.make()
@@ -158,6 +168,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsTabs: NSTabView?
     var appsTable: NSTableView?
     var appRows: [(app: String, source: String)] = []
+    var sitesTable: NSTableView?         // the Sites tab: the same table, for websites
+    var siteRows: [(app: String, source: String)] = []
+    var sitesHint: NSTextField?
+    var siteField: NSTextField?
+    var siteAddButton: NSButton?
+    var sitesBox: NSButton?
+    var menuTable: NSTableView?          // the table whose right-click menu is open
     var pauseBox: NSButton?
     var loginBox: NSButton?
     var savedListView: NSTextView?
@@ -195,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupMenu()
         smart.load()
         loadRules()
+        sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
         log("started, \(map.count) app(s) loaded")
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -231,12 +249,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             currentApp = nil
             return
         }
+        let justLaunched = launched.remove(id) != nil
+        browser = nil
+        browserPrivate = false
+        if sitesOn && !paused && Browsers.ids.contains(id) {
+            browser = id
+            browserPid = app.processIdentifier
+            browserTitle = Browsers.title(browserPid)
+            if !AXIsProcessTrusted() && !askedForAccess {
+                askedForAccess = true   // once: macOS shows its own request
+                let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+                _ = AXIsProcessTrustedWithOptions(options)
+                log("websites in browsers need the Accessibility permission (System Settings > Privacy & Security > Accessibility)")
+            }
+            lookAtBrowser()
+            if browserPrivate { log("focus \(id): private window, nothing is remembered from it") }
+            switchTo(browserSite ?? id, launched: justLaunched)
+            return
+        }
+        switchTo(id, launched: justLaunched)
+    }
+
+    // Reads the website in the browser in front, and whether its window is private.
+    func lookAtBrowser() {
+        guard let b = browser else { return }
+        let seen = Browsers.look(browserPid)
+        browserPrivate = seen.isPrivate
+        browserSite = b
+        if let host = seen.host {
+            let key = Browsers.prefix + host
+            // In a private window a website not seen before gets the browser's language, and its name isn't kept.
+            if !browserPrivate || map[key] != nil || locks[key] != nil || starts[key] != nil { browserSite = key }
+        }
+    }
+
+    // While a browser is in front: another tab or page may be another website, and the address field has the
+    // browser's own input source. Called by a timer.
+    @objc func checkBrowser() {
+        guard let b = browser, sitesOn, !paused, expected == nil,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == browserPid else { return }
+        let title = Browsers.title(browserPid)
+        if title != browserTitle {
+            browserTitle = title
+            lookAtBrowser()
+        }
+        let key = Browsers.inAddressField(browserPid) ? b : browserSite ?? b
+        if key != currentApp { switchTo(key, launched: false) }
+    }
+
+    // Gives the app (or website) id its input source.
+    func switchTo(_ id: String, launched appLaunched: Bool) {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(verifySwitch), object: nil)
+        expected = nil
+        failedSource = nil
         currentApp = id
         if paused { return }
 
         let cur = InputSources.currentID()
-        let justLaunched = launched.remove(id) != nil
-        guard let wanted = Self.wanted(lock: locks[id], start: starts[id], launched: justLaunched, remembered: map[id]) else {
+        // A website's Start in applies the first time it is shown after a browser was opened.
+        let justLaunched = Browsers.isSite(id) ? sitesSeen.insert(id).inserted : appLaunched
+        var found = Self.wanted(lock: locks[id], start: starts[id], launched: justLaunched, remembered: map[id])
+        if found == nil, Browsers.isSite(id), let b = browser {
+            found = Self.wanted(lock: locks[b], start: nil, launched: false, remembered: map[b])   // a new website: the browser's
+        }
+        guard let wanted = found else {
             if let cur = cur { record(id, cur) }   // first time we see this app: remember what it starts with
             return
         }
@@ -275,13 +351,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // The user switched input source (menu, Ctrl+Space, Globe key...), or we did.
     @objc func inputSourceChanged() {
-        guard !paused, expected == nil, let app = currentApp,
+        guard !paused, expected == nil, !browserPrivate, let app = currentApp,
               let cur = InputSources.currentID(), cur != failedSource else { return }
         record(app, cur)
     }
 
     func record(_ app: String, _ source: String) {
-        if isLocked(app) { return }   // a switch inside a locked app is never remembered
+        if isLocked(app) || browserPrivate { return }   // a switch inside a locked app or a private window isn't remembered
         let old = map[app]
         guard old != source else { return }
         map[app] = source
@@ -324,6 +400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Caps Lock indicator. Polling the modifier state needs no special permission (a key monitor would).
         Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkCapsLock),
                              userInfo: nil, repeats: true)
+        Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(checkBrowser),
+                             userInfo: nil, repeats: true)
 
         let menu = NSMenu()
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
@@ -347,6 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func displayName(_ bundleID: String) -> String {
+        if Browsers.isSite(bundleID) { return Browsers.host(ofKey: bundleID) }
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             return FileManager.default.displayName(atPath: url.path)
                 .replacingOccurrences(of: ".app", with: "")
@@ -382,14 +461,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setPaused(!paused)
     }
 
-    func forgetAll() {
+    func forgetAll(sites: Bool) {
         let alert = NSAlert()
-        alert.messageText = "Forget the remembered input source for all apps?"
+        alert.messageText = "Forget the remembered input source for all \(sites ? "websites" : "apps")?"
         alert.addButton(withTitle: "Forget All")
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn {
-            map.removeAll()
+            map = map.filter { Browsers.isSite($0.key) != sites }
             save()
         }
     }
@@ -469,7 +548,8 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         window.center()
 
         let tabs = NSTabView()
-        tabs.addTabViewItem(tabItem("Apps", appsTab()))
+        tabs.addTabViewItem(tabItem("Apps", appsTab(sites: false)))
+        tabs.addTabViewItem(tabItem("Sites", appsTab(sites: true)))
         tabs.addTabViewItem(tabItem("General", generalTab()))
         tabs.addTabViewItem(tabItem("Smart switch off", offAppsTab()))
         tabs.addTabViewItem(tabItem("Words", wordsTab()))
@@ -500,7 +580,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     func refreshSelectedTab() {
         pauseBox?.state = paused ? .on : .off
         switch settingsTabs?.selectedTabViewItem?.identifier as? String {
-        case "Apps": fillApps()
+        case "Apps", "Sites": fillApps()
         case "General":
             loginBox?.state = loginEnabled ? .on : .off
             showKeepWords()   // a fix undone since adds words
@@ -559,11 +639,13 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
 
     // MARK: Apps tab
 
-    func appsTab() -> NSView {
+    // The Apps tab (programs) or the Sites tab (websites in browsers): the same table of input sources and rules.
+    func appsTab(sites: Bool) -> NSView {
         let table = NSTableView()
-        for (id, title, width) in [("app", "Program", CGFloat(130)), ("source", "Input source", CGFloat(90)),
-                                   ("start", "Start in", CGFloat(120)), ("lock", "Locked to", CGFloat(120)),
-                                   ("smart", "Smart", CGFloat(60))] {
+        var columns = [("app", sites ? "Website" : "Program", CGFloat(130)), ("source", "Input source", CGFloat(90)),
+                       ("start", "Start in", CGFloat(120)), ("lock", "Locked to", CGFloat(120))]
+        if !sites { columns.append(("smart", "Smart", CGFloat(60))) }   // smart switch is set per app, not per website
+        for (id, title, width) in columns {
             let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
             col.title = title
             if id == "smart" { col.headerToolTip = "Smart Keyboard Auto Switch on in this app" }
@@ -586,40 +668,81 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
-        appsTable = table
+        if sites { sitesTable = table } else { appsTable = table }
         // Right-click (or Control-click, or double-click) an app for its menu; it applies to all selected apps.
         let menu = NSMenu()
         menu.delegate = self   // filled in menuNeedsUpdate (LanguageRules.swift)
         table.menu = menu
         table.target = self
-        table.doubleAction = #selector(appDoubleClicked)
+        table.doubleAction = #selector(appDoubleClicked(_:))
 
-        let removeAll = NSButton(title: "Remove all", target: self, action: #selector(removeAllApps))
+        let removeAll = NSButton(title: "Remove all", target: self, action: sites ? #selector(removeAllSites) : #selector(removeAllApps))
         let hint = NSTextField(wrappingLabelWithString: "Click a Start in or Locked to cell to choose an input source. " +
                                "Right-click to forget an app, or to change several selected apps at once.")
         hint.textColor = .secondaryLabelColor
         hint.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        hint.preferredMaxLayoutWidth = 440
-        return page(scroll, [removeAll, hint])
+        hint.preferredMaxLayoutWidth = sites ? 220 : 440
+        if !sites { return page(scroll, [removeAll, hint]) }
+        // Add a website before visiting it, to give it a Start in or Locked to input source.
+        let field = NSTextField(string: "")
+        field.placeholderString = "web.whatsapp.com"
+        field.widthAnchor.constraint(equalToConstant: 150).isActive = true
+        field.target = self
+        field.action = #selector(addSite)   // Return
+        let add = NSButton(title: "Add", target: self, action: #selector(addSite))
+        siteField = field
+        siteAddButton = add
+        sitesHint = hint
+        return page(scroll, [removeAll, field, add, hint])
+    }
+
+    @objc func addSite() {
+        guard let host = Browsers.hostOf(siteField?.stringValue ?? "") else {
+            NSSound.beep()
+            return
+        }
+        addedSites.insert(Browsers.prefix + host)
+        siteField?.stringValue = ""
+        fillApps()
+    }
+
+    @objc func removeAllSites() {
+        forgetAll(sites: true)
+        fillApps()
+    }
+
+    // The rows of the Apps or the Sites table.
+    func rows(_ table: NSTableView?) -> [(app: String, source: String)] {
+        table != nil && table === sitesTable ? siteRows : appRows
     }
 
     func fillApps() {
         // Remembered apps, plus locked ones that never got a remembered input source.
-        appRows = Set(map.keys).union(locks.keys).union(starts.keys).map { (app: $0, source: map[$0] ?? "") }
+        let all = Set(map.keys).union(locks.keys).union(starts.keys).union(addedSites).map { (app: $0, source: map[$0] ?? "") }
             .sorted { displayName($0.app).lowercased() < displayName($1.app).lowercased() }
+        appRows = all.filter { !Browsers.isSite($0.app) }
+        siteRows = all.filter { Browsers.isSite($0.app) }
         appsTable?.reloadData()
+        sitesTable?.reloadData()
+        sitesHint?.stringValue = sitesOn ? "Websites you used in a browser. Type one to add it, then choose its input source."
+                                         : "Off: each browser has one input source. Turn it on on the General tab."
+        siteField?.isEnabled = sitesOn
+        siteAddButton?.isEnabled = sitesOn
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int {
-        appRows.count
+        rows(tableView).count
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let r = appRows[row]
+        let r = rows(tableView)[row]
         let column = tableColumn?.identifier.rawValue
         // Start in / Locked to: a popup of the enabled input sources; Smart switch: a tick box. Changes apply right away.
         if column == "start" || column == "lock" {
-            return rulePopup(app: r.app, lock: column == "lock", row: row)
+            let cell = rulePopup(app: r.app, lock: column == "lock", row: row)
+            // Websites' rules do nothing while the feature is off: greyed out.
+            if tableView === sitesTable && !sitesOn { (cell.subviews.first as? NSControl)?.isEnabled = false }
+            return cell
         }
         if column == "smart" {
             let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(smartBoxClicked(_:)))
@@ -646,15 +769,13 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     @objc func smartOnForSelected() { setSelectedAppsOff(false) }
 
     func setSelectedAppsOff(_ off: Bool) {
-        guard let table = appsTable else { return }
-        smart.setAppsOff(table.selectedRowIndexes.filter { $0 < appRows.count }.map { appRows[$0].app }, off)
+        smart.setAppsOff(selectedApps(), off)
         fillApps()
     }
 
     @objc func removeSelectedApps() {
-        guard let table = appsTable else { return }
-        let apps = table.selectedRowIndexes.filter { $0 < appRows.count }.map { appRows[$0].app }
-        apps.forEach { map.removeValue(forKey: $0) }
+        let apps = selectedApps()
+        apps.forEach { map.removeValue(forKey: $0); addedSites.remove($0) }
         if apps.contains(where: { locks[$0] != nil }) { setRule(apps, lock: true, nil) }
         if apps.contains(where: { starts[$0] != nil }) { setRule(apps, lock: false, nil) }
         save()
@@ -662,7 +783,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     }
 
     @objc func removeAllApps() {
-        forgetAll()
+        forgetAll(sites: false)
         fillApps()
     }
 
@@ -703,7 +824,11 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         smartGroup.spacing = 6
         smartGroup.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
         updateSmartControls()
-        let stack = NSStackView(views: [pause, login, smartOn, smartGroup])
+        let sites = NSButton(checkboxWithTitle: "Remember the input source per website in browsers (the Sites tab)",
+                             target: self, action: #selector(sitesBoxClicked(_:)))
+        sites.state = sitesOn ? .on : .off
+        sitesBox = sites
+        let stack = NSStackView(views: [pause, login, sites, smartOn, smartGroup])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -715,6 +840,21 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
             stack.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 16),
         ])
         return v
+    }
+
+    static let sitesKey = "sitesInBrowsers"
+
+    @objc func sitesBoxClicked(_ sender: NSButton) {
+        sitesOn = sender.state == .on
+        UserDefaults.standard.set(sitesOn, forKey: Self.sitesKey)
+        log("websites in browsers: \(sitesOn ? "on" : "off")")
+        browserTitle = nil   // read the website again
+        if !sitesOn {
+            browser = nil
+            browserPrivate = false
+        } else if let front = NSWorkspace.shared.frontmostApplication {
+            handleActivation(front)
+        }
     }
 
     @objc func pauseBoxClicked(_ sender: NSButton) {
@@ -921,15 +1061,16 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         return page
     }
 
-    static let shotNames = ["apps", "general", "off", "words"]   // the first four tabs, in order
+    static let shotNames = ["apps", "sites", "general", "off", "words"]   // the first five tabs, in order
 
-    // AutoLangSwitcher --screenshots <folder>: saves the first three Settings tabs as help-<name>.png,
+    // AutoLangSwitcher --screenshots <folder>: saves the first five Settings tabs as help-<name>.png,
     // using example apps (not yours). Nothing is loaded or saved.
     func takeScreenshots(to dir: String) {
         // Names that aren't installed apps or enabled input sources are shown as they are.
-        map = ["WhatsApp": "Hebrew", "Microsoft Word": "Hebrew", "Mail": "Hebrew", "Safari": "ABC", "com.apple.Terminal": "ABC"]
+        map = ["WhatsApp": "Hebrew", "Microsoft Word": "Hebrew", "Mail": "Hebrew", "Safari": "ABC", "com.apple.Terminal": "ABC",
+               "site:web.whatsapp.com": "Hebrew", "site:github.com": "ABC", "site:mail.google.com": "Hebrew"]
         starts = ["WhatsApp": "Hebrew", "Mail": "Hebrew"]
-        locks = ["com.apple.Terminal": "ABC", "Mail": "ABC"]
+        locks = ["com.apple.Terminal": "ABC", "Mail": "ABC", "site:github.com": "ABC"]
         smart.offApps = Set(SmartSwitch.defaultOffApps.map { $0.lowercased() })
         smart.on = true   // so the General tab shows its options enabled
         SmartSwitch.myWords = ["yeet", "\u{05E1}\u{05D1}\u{05D1}\u{05D4}", "\u{043D}\u{043E}\u{0440}\u{043C}"]   // English, Hebrew, Russian
@@ -953,7 +1094,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         var pictures = 0
         help.enumerateAttribute(.attachment, in: NSRange(location: 0, length: help.length)) { v, _, _ in if v != nil { pictures += 1 } }
         print("Help page: \(help.length) characters, \(pictures) picture(s)")
-        tabs.selectTabViewItem(at: 5)
+        tabs.selectTabViewItem(withIdentifier: "Help")
         view.layoutSubtreeIfNeeded()
         if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: rep)
@@ -989,7 +1130,8 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li>When you come back to that app, even after a restart, its input source comes back by itself.</li>
         <li>To change an app's input source, just switch it again. The new choice replaces the old one.</li>
         </ul>
-        <p class='note'>It remembers by <b>app</b>, not by window or tab: all browser tabs share one input source.</p>
+        <p class='note'>It remembers by <b>app</b>, not by window. In a web browser it remembers by <b>website</b> instead:
+        see <b>Websites in browsers</b> below.</p>
 
         <h2>The menu bar menu</h2>
         <p>Click the keyboard icon in the menu bar: <b>Settings…</b> opens this window, <b>Help</b> opens it on this page, and
@@ -1002,7 +1144,10 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         input source (below), and tick or untick <b>Smart</b> to turn Smart Keyboard Auto Switch on or off there.
         <b>Right-click</b> (or Control-click) an app to forget it, or select several (<kbd>Command</kbd>-click) and right-click to change
         them together.</li>
-        <li><b>General:</b> pause it, start it when you log in, and Smart Keyboard Auto Switch.</li>
+        <li><b>Sites:</b> the same for websites in a browser: their input sources, and <b>Start in</b> and <b>Locked to</b> rules.
+        To set one up for a website you haven't used yet, type it next to <b>Add</b> (for example <code>web.whatsapp.com</code>).
+        {IMG:sites}</li>
+        <li><b>General:</b> pause it, start it when you log in, websites in browsers, and Smart Keyboard Auto Switch.</li>
         <li><b>Smart switch off:</b> the apps where Smart Keyboard Auto Switch stays off, by bundle id (<code>com.jetbrains.*</code> matches a family).</li>
         <li><b>Saved list:</b> the remembered list, as stored in the app's preferences.</li>
         <li><b>Log:</b> what it has been doing: <span class='blue'>blue</span> switches you made, <span class='green'>green</span> switches it made,
@@ -1021,6 +1166,42 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         the locked one.</li>
         </ul>
         <p>Choose <b>None</b> to remove a rule.</p>
+
+        <h2>Websites in browsers</h2>
+        <p>In Safari, Chrome, Edge, Firefox, Brave, Opera and Vivaldi the input source is remembered per <b>website</b>, not for the
+        whole browser. Gmail can be in your own language and GitHub in ABC, and switching tabs switches the input source. A website
+        keeps its input source in every tab and every browser, and after a restart. Websites are listed on the <b>Sites</b> tab.
+        It reads the website from the browser's address field, so it needs the <b>Accessibility</b> permission (the same one
+        Smart Keyboard Auto Switch uses); macOS asks for it the first time a browser comes to the front.</p>
+        <p>A browser has two input sources: the <b>website's</b> (its row on the <b>Sites</b> tab), for typing in the page, and the
+        <b>browser's</b> (its row on the <b>Apps</b> tab, for example Safari), for everything else:</p>
+        <ul>
+        <li><b>In a page:</b> the website's input source. A switch you make here is remembered for that website.</li>
+        <li><b>Address field:</b> the browser's, while you type in it. Click back into the page (or press <kbd>Return</kbd> to open
+        the address) and the website's comes back. A switch you make in the address field is remembered for the browser.
+        Example: Safari is ABC and mail.google.com is Hebrew. You write an email in Hebrew, press <kbd>Command</kbd>-<kbd>L</kbd> and type
+        an address in ABC without switching, then go back to the email in Hebrew.</li>
+        <li><b>New tab and browser pages:</b> the browser's: they have no website.</li>
+        <li><b>A new website:</b> the first time you open it, it starts in the browser's input source, not in the one of the tab you
+        came from. Switch there if you want another one, and it is remembered for that website from then on.</li>
+        </ul>
+        <p><b>Why it works this way.</b> macOS doesn't know about tabs, so AutoLangSwitcher reads the website each time the tab or page
+        changes, and switches for it. The address field gets the browser's input source because addresses and searches are usually
+        typed in one language, whatever the page is in. A new website starts in the browser's input source so you always know what
+        you'll get, instead of whatever the last tab happened to have.</p>
+        <ul>
+        <li>A website is its name in the address field, without <code>www.</code>: mail.google.com and google.com are two websites.</li>
+        <li><b>Start in</b> and <b>Locked to</b> work for websites too. <b>Locked to</b> gives the website its input source every time you
+        go to it; <b>Start in</b> the first time you go to it after the browser was opened.</li>
+        <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart</b> box on the <b>Apps</b> tab), not per website.</li>
+        <li><b>Private windows</b> (Incognito, InPrivate, Private Browsing): nothing is remembered from them. Websites you already have
+        still get their input source; a new one gets the browser's and isn't added to the <b>Sites</b> tab. A private window is
+        recognized by the words the browser shows (in English); a Safari private window may not be recognized.</li>
+        <li>To turn it off, untick <b>Remember the input source per website in browsers</b> on the <b>General</b> tab: each browser
+        then has one input source again. The websites already saved are kept, greyed out on the <b>Sites</b> tab; delete them there
+        with <b>Remove all</b> or right-click, <b>Forget</b>.</li>
+        <li><b>Privacy:</b> the list of websites is kept only on this Mac, in the app's preferences, and is never sent anywhere.</li>
+        </ul>
 
         <h2>Smart Keyboard Auto Switch</h2>
         <p class='lead'>Optional, and off unless you turn it on in General.</p>
@@ -1098,7 +1279,7 @@ struct Main {
 extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest()) }
+        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--screenshots" {
             AppDelegate().takeScreenshots(to: args[2])
