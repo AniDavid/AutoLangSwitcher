@@ -127,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let legacyBundleID = "com.keyboardmemory.app"
     static let legacyAgentLabel = "com.keyboardmemory.agent"
     static let agentLabel = "com.autolangswitcher.agent"
+    static let loginDefaultKey = "startAtLoginPending"   // true: a new install, Start at Login still has to be turned on
     static let timeFormat: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
@@ -205,10 +206,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.legacyBundleID).forEach { $0.terminate() }
 
         // Until this app saves its own list, read the one Keyboard Memory left behind (never changed).
-        map = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: String]
+        let savedMap = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: String]
             ?? UserDefaults(suiteName: Self.legacyBundleID)?.dictionary(forKey: defaultsKey) as? [String: String]
-            ?? [:]
+        map = savedMap ?? [:]
         migrateLaunchAgent()
+        startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
         smart.load()
         loadRules()
@@ -503,6 +505,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard fm.fileExists(atPath: legacy.path) else { return }
         if !fm.fileExists(atPath: launchAgentURL(Self.agentLabel).path) { writeLaunchAgent() }
         if fm.fileExists(atPath: launchAgentURL(Self.agentLabel).path) { try? fm.removeItem(at: legacy) }
+    }
+
+    // A new install starts at login unless the user turns that off. Done once, so unticking the box sticks, and an
+    // app that was already in use keeps the choice its user made.
+    func startAtLoginByDefault(newInstall: Bool) {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: Self.loginDefaultKey) == nil { defaults.set(newInstall, forKey: Self.loginDefaultKey) }
+        // Opened straight from the DMG: wait until it runs from where it is installed.
+        guard defaults.bool(forKey: Self.loginDefaultKey), Self.isInstalled(Bundle.main.bundlePath) else { return }
+        if loginEnabled || setLogin(true) { defaults.set(false, forKey: Self.loginDefaultKey) }
+    }
+
+    // False on a mounted disk image, and in the temporary place macOS runs a just downloaded app from:
+    // a LaunchAgent pointing there would stop working.
+    static func isInstalled(_ path: String) -> Bool {
+        !path.hasPrefix("/Volumes/") && !path.contains("/AppTranslocation/")
     }
 
     // Returns the state read back from disk after the change.
@@ -953,6 +971,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     }
 
     @objc func loginBoxClicked(_ sender: NSButton) {
+        UserDefaults.standard.set(false, forKey: Self.loginDefaultKey)   // the user's own choice from now on
         sender.state = setLogin(sender.state == .on) ? .on : .off   // show what is really on disk
     }
 
