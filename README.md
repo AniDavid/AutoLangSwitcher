@@ -1,6 +1,6 @@
 # AutoLangSwitcher
 
-**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · macOS: build from source (see below) · **[Download page](https://anidavid.github.io/AutoLangSwitcher/)**
+**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · **macOS: [Download the DMG](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg)** ([how to install](#macos)) · **[Download page](https://anidavid.github.io/AutoLangSwitcher/)**
 
 ## Why
 
@@ -99,22 +99,30 @@ If you clicked **No** at the admin prompt, it won't be able to switch programs t
 
 ## macOS
 
-> **Note:** I don't have a Mac, so the macOS version has not been tested. If you find a problem, please [open an issue](https://github.com/AniDavid/AutoLangSwitcher/issues).
+> **Note:** I don't have a Mac, so the macOS version has had little testing. Remembering and restoring the language per app was checked on one Mac; the per-website feature and Smart Keyboard Auto Switch have not been tried on a real Mac yet. If you find a problem, please [open an issue](https://github.com/AniDavid/AutoLangSwitcher/issues).
 
 Requires macOS 11 (Big Sur) or later.
 
 **Install**
 
-1. Unzip and open Terminal in the `macOS` folder. One way is to type `cd `, drag the folder into the Terminal window, and press Return.
+1. Download [AutoLangSwitcher-1.6.0.dmg](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg). It works on both Apple Silicon and Intel Macs.
+2. Open it and drag **AutoLangSwitcher** onto the **Applications** folder.
+3. Open AutoLangSwitcher from Applications. The app isn't signed with an Apple developer account, so macOS may block it the first time. If it does, close the message, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
+4. A keyboard icon with a small arrow badge appears in the menu bar. Click it, choose **Settings…**, and on the **General** tab tick **Start at Login**.
+
+**Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
+
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+
+**Or build it from source**
+
+1. Download the source code, unzip it and open Terminal in the `macOS` folder. One way is to type `cd `, drag the folder into the Terminal window, and press Return.
 2. Run:
    ```
    ./build.sh
    ```
    If it says the Swift compiler is missing, run `xcode-select --install`, accept the download, and run `./build.sh` again.
-3. The app is installed in your Applications folder (`~/Applications`) and starts automatically. A keyboard icon with a small arrow badge appears in the menu bar.
-4. Click the icon, choose **Settings…**, and on the **General** tab tick **Start at Login**.
-
-No special permissions are needed, unless you turn on **Smart Keyboard Auto Switch** (described in the Windows section), which needs the Accessibility permission.
+3. The app is installed in the Applications folder inside your home folder (`~/Applications`) and starts automatically. If you also installed it from the DMG, delete that copy from Applications so you don't have two.
 
 **Menu bar menu**
 
@@ -131,8 +139,6 @@ While **Caps Lock** is on, the menu bar keyboard turns orange and shows a capita
 The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
 
 **Tip:** Turn off macOS's own **"Automatically switch to a document's input source"** setting so the two don't fight. It's in System Settings → Keyboard → Text Input → Input Sources → Edit.
-
-**Sharing the Mac app:** Each person should run `build.sh` on their own Mac. A copy of the built app sent to someone else is unsigned, so macOS will block it the first time. They'd have to allow it under System Settings → Privacy & Security → **Open Anyway**.
 
 ---
 
