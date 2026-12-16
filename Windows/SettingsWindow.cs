@@ -618,10 +618,8 @@ For example: your own language in WhatsApp, English in your code editor.</p>
 <li>When you come back to that program, even after a restart, its language comes back by itself.</li>
 <li>To change a program's language, just switch it again. The new choice replaces the old one.</li>
 </ul>
-<div class='note'>It remembers by <b>program</b>, not by window. In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by
-<b>website</b> instead: gmail.com and github.com can each have their own language, in every tab and every browser. Websites are listed on the
-<b>Sites</b> tab, and can have a <b>Start in</b> or <b>Locked to</b> language too. The browser's own language (its row on the
-<b>Apps</b> tab) is used in the address bar, on the new tab page and the browser's own pages, and for a website the first time you open it.</div>
+<div class='note'>It remembers by <b>program</b>, not by window. In a web browser it remembers by <b>website</b> instead:
+see <b>Websites in browsers</b> below.</div>
 
 <h2>The tray menu</h2>
 {IMG:tray}
@@ -664,6 +662,41 @@ it gets the locked one. <span class='ex'>Example: Outlook opens in your own lang
 {IMG:rules}
 <p>Choose <b>None</b> to remove a rule. A program already running when AutoLangSwitcher starts
 gets its start language the first time you switch to it.</p>
+
+<h2>Websites in browsers</h2>
+<p>In Edge, Chrome, Firefox, Brave, Opera and Vivaldi the language is remembered per <b>website</b>, not for the whole browser.
+Gmail can be in your own language and GitHub in English, and switching tabs switches the keyboard. A website keeps its language
+in every tab and every browser, and after a restart. Websites are listed on the <b>Sites</b> tab.</p>
+<p>A browser has two languages:</p>
+<ul>
+<li>the <b>website's language</b> (its row on the <b>Sites</b> tab), for typing in the page;</li>
+<li>the <b>browser's language</b> (the browser's row on the <b>Apps</b> tab, for example Google Chrome), for everything else.</li>
+</ul>
+<table>
+<tr><td class='k'>In a page</td><td>The website's language. A switch you make here is remembered for that website.</td></tr>
+<tr><td class='k'>Address bar</td><td>The browser's language, while you type in it. Click back into the page (or press <kbd>Enter</kbd>
+to open the address) and the website's language comes back. A switch you make in the address bar is remembered for the browser.
+<span class='ex'>Example: Chrome is English and mail.google.com is Hebrew. You write an email in Hebrew, press <kbd>Ctrl</kbd>+<kbd>L</kbd>
+and type an address in English without switching, then go back to the email in Hebrew.</span></td></tr>
+<tr><td class='k'>New tab and browser pages</td><td>The browser's language: the new tab page and pages like settings and history have no website.</td></tr>
+<tr><td class='k'>A new website</td><td>The first time you open a website, it starts in the browser's language, not in the language of the
+tab you came from. Switch there if you want another one, and it is remembered for that website from then on.</td></tr>
+</table>
+<p><b>Why it works this way.</b> Windows gives a whole browser window one keyboard language; it doesn't know about tabs. So
+AutoLangSwitcher reads the website from the address bar each time the tab or page changes, and switches the window's language for
+it. The address bar gets the browser's language because addresses and searches are usually typed in one language, whatever the
+page is in, so you don't have to switch back and forth. A new website starts in the browser's language so you always know what
+you'll get, instead of whatever the last tab happened to have.</p>
+<p><b>Good to know</b></p>
+<ul>
+<li>A website is its name in the address bar, without <code>www.</code>: mail.google.com and google.com are two websites.</li>
+<li><b>Start in</b> and <b>Locked to</b> work for websites too. <b>Locked to</b> gives the website its language every time you go
+to it. <b>Start in</b> gives it the language the first time you go to it after the browser was opened. To set a website up before
+visiting it, type it next to <b>Add</b> on the <b>Sites</b> tab.</li>
+<li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart switch</b> box on the <b>Apps</b> tab), not per
+website: few websites use letter keys as commands.</li>
+<li>In Opera and Vivaldi the address bar doesn't get the browser's language; websites work as above.</li>
+</ul>
 
 <h2>Smart Keyboard Auto Switch</h2>
 <p class='lead'>Optional, and off unless you turn it on in the General tab.</p>
