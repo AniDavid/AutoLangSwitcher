@@ -23,7 +23,7 @@ partial class AutoLangSwitcherContext
     }
 
     // Apps tab: the menu for the selected programs (right-click, double-click, or the menu key).
-    ContextMenuStrip AppMenu(List<string> exes, Action done)
+    ContextMenuStrip AppMenu(List<string> exes, bool sites, Action done)
     {
         ContextMenuStrip menu = new ContextMenuStrip();
         // Lock to > and Start in >, each with the installed languages and None; ticks show what the programs have now.
@@ -45,20 +45,29 @@ partial class AutoLangSwitcherContext
             sub.DropDownItems.Add(none);
             menu.Items.Add(sub);
         }
+        if (!sites) AddSmartItem(menu, exes, done);
         menu.Items.Add(new ToolStripSeparator());
-        bool allOff = exes.TrueForAll(delegate(string exe) { return offApps.Contains(exe); });
-        menu.Items.Add(allOff ? "Turn smart switch on here" : "Turn smart switch off here", null,
-            delegate { SetAppsOff(exes, !allOff); done(); });
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(exes.Count == 1 ? "Forget this program" : "Forget these programs", null, delegate
+        string what = sites ? (exes.Count == 1 ? "website" : "websites") : (exes.Count == 1 ? "program" : "programs");
+        menu.Items.Add((exes.Count == 1 ? "Forget this " : "Forget these ") + what, null, delegate
         {
-            foreach (string exe in exes) map.Remove(exe);
+            foreach (string exe in exes) { map.Remove(exe); addedSites.Remove(exe); }
             RemoveRules(exes);
             SaveNow();
             done();
         });
         return menu;
     }
+
+    void AddSmartItem(ContextMenuStrip menu, List<string> exes, Action done)
+    {
+        menu.Items.Add(new ToolStripSeparator());
+        bool allOff = exes.TrueForAll(delegate(string exe) { return offApps.Contains(exe); });
+        menu.Items.Add(allOff ? "Turn smart switch on here" : "Turn smart switch off here", null,
+            delegate { SetAppsOff(exes, !allOff); done(); });
+    }
+
+    // Websites typed on the Sites tab that have no language or rule yet; shown until the app exits.
+    readonly HashSet<string> addedSites = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     // The lock (or start language) all these programs share, IntPtr.Zero if none; new IntPtr(-1) if they differ.
     IntPtr SameRule(List<string> exes, bool lockRule)
@@ -86,28 +95,9 @@ partial class AutoLangSwitcherContext
         cell.Style.ForeColor = set ? Color.Empty : SystemColors.GrayText;
     }
 
-    CheckBox pauseBox;   // kept in sync with the tray's Pause item by SetPaused
-
-    void ShowSettings()
+    // The Apps tab (programs) or the Sites tab (websites in browsers): the same grid of languages and rules.
+    TabPage MakeRulesTab(bool sites, out Action fillOut, out DataGridView gridOut)
     {
-        if (settingsForm != null)
-        {
-            if (settingsForm.WindowState == FormWindowState.Minimized) settingsForm.WindowState = FormWindowState.Normal;
-            settingsForm.Activate();
-            return;
-        }
-
-        Form form = new Form();
-        form.Text = Title + " Settings";
-        form.Icon = tray.Icon;
-        form.StartPosition = FormStartPosition.CenterScreen;
-        form.Size = new Size(640, 440);
-        form.MinimumSize = new Size(420, 320);
-
-        TabControl tabs = new TabControl();
-        tabs.Dock = DockStyle.Fill;
-
-        // ---- Apps
         // A grid: pick a language in the Start in and Locked to columns, tick or untick Smart switch.
         DataGridView grid = new DataGridView();
         grid.Dock = DockStyle.Fill;
@@ -120,7 +110,7 @@ partial class AutoLangSwitcherContext
         grid.BackgroundColor = SystemColors.Window;
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         DataGridViewTextBoxColumn programCol = new DataGridViewTextBoxColumn();
-        programCol.HeaderText = "Program";
+        programCol.HeaderText = sites ? "Website" : "Program";
         programCol.ReadOnly = true;
         programCol.Width = 160;
         DataGridViewTextBoxColumn langCol = new DataGridViewTextBoxColumn();
@@ -138,7 +128,8 @@ partial class AutoLangSwitcherContext
         DataGridViewCheckBoxColumn smartCol = new DataGridViewCheckBoxColumn();
         smartCol.HeaderText = "Smart switch";
         smartCol.Width = 80;
-        grid.Columns.AddRange(new DataGridViewColumn[] { programCol, langCol, startCol, lockCol, smartCol });
+        grid.Columns.AddRange(new DataGridViewColumn[] { programCol, langCol, startCol, lockCol });
+        if (!sites) grid.Columns.Add(smartCol);   // smart switch is set per program, not per website
         // The two rule columns' headers in the colours of their set cells (see StyleRuleCell).
         grid.EnableHeadersVisualStyles = false;
         grid.ColumnHeadersDefaultCellStyle.BackColor = SystemColors.Control;
@@ -154,6 +145,8 @@ partial class AutoLangSwitcherContext
             // Remembered programs, plus locked ones that never got a remembered language, by name.
             List<string> exes = new List<string>(map.Keys);
             foreach (string exe in rules.Keys) if (!map.ContainsKey(exe)) exes.Add(exe);
+            if (sites) foreach (string site in addedSites) if (!exes.Contains(site)) exes.Add(site);
+            exes.RemoveAll(delegate(string exe) { return Browsers.IsSite(exe) != sites; });
             Dictionary<string, string> names = new Dictionary<string, string>();   // looked up once each
             foreach (string exe in exes) names[exe] = DisplayName(exe);
             exes.Sort(delegate(string x, string y) { return string.Compare(names[x], names[y], StringComparison.CurrentCultureIgnoreCase); });
@@ -170,15 +163,11 @@ partial class AutoLangSwitcherContext
                 IntPtr hkl;
                 LangRule r;
                 rules.TryGetValue(exe, out r);
-                int i = grid.Rows.Add(names[exe], map.TryGetValue(exe, out hkl) ? LayoutLabel(hkl) : "", null, null, !offApps.Contains(exe));
+                int i = grid.Rows.Add(names[exe], map.TryGetValue(exe, out hkl) ? LayoutLabel(hkl) : "");
+                if (!sites) grid.Rows[i].Cells[4].Value = !offApps.Contains(exe);
                 DataGridViewRow row = grid.Rows[i];
                 row.Tag = exe;
                 row.Cells[0].ToolTipText = exe;
-                if (Browsers.IsSite(exe))
-                {
-                    row.Cells[4] = new DataGridViewTextBoxCell();   // smart switch is set per program, not per website
-                    row.Cells[4].ReadOnly = true;
-                }
                 for (int c = 2; c <= 3; c++)
                 {
                     DataGridViewComboBoxCell cell = (DataGridViewComboBoxCell)row.Cells[c];
@@ -236,7 +225,7 @@ partial class AutoLangSwitcherContext
         {
             List<string> exes = new List<string>();
             foreach (DataGridViewRow row in grid.SelectedRows) exes.Add((string)row.Tag);
-            if (exes.Count > 0) AppMenu(exes, fillApps).Show(grid, at);
+            if (exes.Count > 0) AppMenu(exes, sites, fillApps).Show(grid, at);
         };
         grid.CellMouseDown += delegate(object sender, DataGridViewCellMouseEventArgs e)
         {
@@ -255,14 +244,73 @@ partial class AutoLangSwitcherContext
                 e.Handled = true;
             }
         };
-        removeAll.Click += delegate { ForgetAll(); fillApps(); };
+        removeAll.Click += delegate { ForgetAll(sites); fillApps(); };
         Label appsHint = new Label();
         appsHint.AutoSize = true;
         appsHint.ForeColor = SystemColors.GrayText;
         appsHint.Margin = new Padding(12, 8, 3, 3);
-        appsHint.Text = "Click a Start in or Locked to cell to choose a language. Right-click to forget a program,\nor to change several selected programs at once.";
-        TabPage appsTab = MakeTab("Apps", grid, MakeButtonBar(removeAll));
-        appsTab.Controls[1].Controls.Add(appsHint);   // the hint sits next to the button
+        appsHint.Text = sites
+            ? "Websites you used in a browser. Type one to add it, then choose its language."
+            : "Click a Start in or Locked to cell to choose a language. Right-click to forget a program,\nor to change several selected programs at once.";
+        FlowLayoutPanel bar = MakeButtonBar(removeAll);
+        TabPage appsTab = MakeTab(sites ? "Sites" : "Apps", grid, bar);
+        if (sites)
+        {
+            // Add a website before visiting it, to give it a Start in or Locked to language.
+            TextBox siteBox = new TextBox();
+            siteBox.Width = 160;
+            siteBox.Margin = new Padding(12, 5, 3, 3);
+            Button add = MakeButton("Add");
+            Action addSite = delegate
+            {
+                string site = Browsers.HostOf(siteBox.Text);
+                if (site == null) { MessageBox.Show("Type a website, for example web.whatsapp.com", Title); return; }
+                addedSites.Add(site);
+                siteBox.Clear();
+                fillApps();
+            };
+            add.Click += delegate { addSite(); };
+            siteBox.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                addSite();
+                e.SuppressKeyPress = true;
+            };
+            bar.Controls.Add(siteBox);
+            bar.Controls.Add(add);
+        }
+        bar.Controls.Add(appsHint);   // the hint sits next to the buttons
+        fillOut = fillApps;
+        gridOut = grid;
+        return appsTab;
+    }
+
+    CheckBox pauseBox;   // kept in sync with the tray's Pause item by SetPaused
+
+    void ShowSettings()
+    {
+        if (settingsForm != null)
+        {
+            if (settingsForm.WindowState == FormWindowState.Minimized) settingsForm.WindowState = FormWindowState.Normal;
+            settingsForm.Activate();
+            return;
+        }
+
+        Form form = new Form();
+        form.Text = Title + " Settings";
+        form.Icon = tray.Icon;
+        form.StartPosition = FormStartPosition.CenterScreen;
+        form.Size = new Size(640, 440);
+        form.MinimumSize = new Size(420, 320);
+
+        TabControl tabs = new TabControl();
+        tabs.Dock = DockStyle.Fill;
+
+        // ---- Apps and Sites
+        DataGridView grid, siteGrid;
+        Action fillApps, fillSites;
+        TabPage appsTab = MakeRulesTab(false, out fillApps, out grid);
+        TabPage sitesTab = MakeRulesTab(true, out fillSites, out siteGrid);
 
         // ---- General
         pauseBox = new CheckBox();
@@ -501,16 +549,18 @@ partial class AutoLangSwitcherContext
         TabPage newTab = MakeTab("What's new", MakePage(WhatsNewHtml), null);
 
         TabPage wordsTab = MakeTab("Words", wordLists, null);
-        tabs.TabPages.AddRange(new TabPage[] { appsTab, generalTab, offTab, wordsTab, fileTab, logTab, newTab, helpTab });
+        tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, fileTab, logTab, newTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
         tabs.SelectedIndexChanged += delegate
         {
             if (tabs.SelectedTab == appsTab) fillApps();
+            else if (tabs.SelectedTab == sitesTab) fillSites();
             else if (tabs.SelectedTab == offTab) offBox.Text = OffAppsText();
             else if (tabs.SelectedTab == fileTab) fillFile();
             else if (tabs.SelectedTab == logTab) fillLog();
         };
         fillApps();
+        fillSites();
 
         form.Controls.Add(tabs);
         form.FormClosed += delegate { settingsForm = null; settingsTabs = null; pauseBox = null; };
@@ -522,9 +572,10 @@ partial class AutoLangSwitcherContext
         {
             form.MinimumSize = new Size((int)(form.MinimumSize.Width * scale), (int)(form.MinimumSize.Height * scale));
             form.Scale(new SizeF(scale, scale));
-            foreach (DataGridViewColumn c in grid.Columns) c.Width = (int)(c.Width * scale);
+            foreach (DataGridView g in new DataGridView[] { grid, siteGrid })
+                foreach (DataGridViewColumn c in g.Columns) c.Width = (int)(c.Width * scale);
         }
-        form.Shown += delegate { grid.CurrentCell = null; grid.ClearSelection(); };   // the grid selects a row when first shown
+        form.Shown += delegate { grid.CurrentCell = null; grid.ClearSelection(); siteGrid.CurrentCell = null; siteGrid.ClearSelection(); };   // the grid selects a row when first shown
         form.Show();
         form.Activate();
     }
@@ -569,7 +620,7 @@ For example: your own language in WhatsApp, English in your code editor.</p>
 </ul>
 <div class='note'>It remembers by <b>program</b>, not by window. In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by
 <b>website</b> instead: gmail.com and github.com can each have their own language, in every tab and every browser. Websites are listed on the
-<b>Apps</b> tab like programs, and can have a <b>Start in</b> or <b>Locked to</b> language too. The new tab page and the browser's own pages
+<b>Sites</b> tab, and can have a <b>Start in</b> or <b>Locked to</b> language too. The new tab page and the browser's own pages
 use the browser's language.</div>
 
 <h2>The tray menu</h2>
@@ -584,6 +635,12 @@ use the browser's language.</div>
 Click a <b>Start in</b> or <b>Locked to</b> cell to choose a language (below), and tick or untick <b>Smart switch</b> to turn
 Smart Keyboard Auto Switch on or off there. <b>Right-click</b> a program to forget it, or select several (<kbd>Ctrl</kbd>+click)
 and right-click to change them together.</td></tr>
+<tr><td class='k'>Sites</td><td>The same for websites in a browser: their languages, and <b>Start in</b> and <b>Locked to</b> rules.
+To set a language for a website you haven't used yet, type it next to <b>Add</b> (for example <code>web.whatsapp.com</code>).
+<span class='ex'>Example: lock web.whatsapp.com to your own language and github.com to English.</span></td></tr>
+</table>
+{IMG:sites}
+<table>
 <tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>

@@ -17,6 +17,7 @@ if not exist "%CSC%" (
     /resource:Help\help-apps.png,help-apps.png /resource:Help\help-general.png,help-general.png ^
     /resource:Help\help-off.png,help-off.png /resource:Help\help-rules.png,help-rules.png ^
     /resource:Help\help-tray.png,help-tray.png /resource:Help\help-words.png,help-words.png ^
+    /resource:Help\help-sites.png,help-sites.png ^
     *.cs
 
 if errorlevel 1 (

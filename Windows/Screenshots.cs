@@ -10,8 +10,8 @@ using System.Windows.Forms;
 // saving nothing. Copy them to Windows\Help to put them in the exe (build.bat and the .csproj embed them).
 partial class AutoLangSwitcherContext
 {
-    static readonly string[] TabShots = { "apps", "general", "off", "words" };   // the first four tabs, in order
-    static readonly string[] HelpShots = { "apps", "general", "off", "words", "rules", "tray" };
+    static readonly string[] TabShots = { "apps", "sites", "general", "off", "words" };   // the first five tabs, in order
+    static readonly string[] HelpShots = { "apps", "sites", "general", "off", "words", "rules", "tray" };
 
     public static void TakeScreenshots(string dir)
     {
@@ -30,6 +30,9 @@ partial class AutoLangSwitcherContext
         map["OUTLOOK.EXE"] = he;
         map["chrome.exe"] = en;
         map["Code.exe"] = en;
+        map["web.whatsapp.com"] = he;   // websites, for the Sites tab
+        map["github.com"] = en;
+        map["mail.google.com"] = he;
         programNames["WhatsApp.exe"] = "WhatsApp";
         programNames["WINWORD.EXE"] = "Microsoft Word";
         programNames["OUTLOOK.EXE"] = "Microsoft Outlook";
@@ -45,6 +48,7 @@ partial class AutoLangSwitcherContext
         both.Start = he;
         both.Lock = en;
         rules["OUTLOOK.EXE"] = both;
+        rules["github.com"] = lockEn;
         smartOn = true;   // so the General tab shows its options enabled
         myWords.Add("yeet");                     // one list for all languages: English,
         myWords.Add("\u05E1\u05D1\u05D1\u05D4");   // Hebrew (sababa)

@@ -44,7 +44,7 @@ partial class AutoLangSwitcherContext
     // The name shown on the Apps tab: the saved one, else from a running copy or the App Paths registry, else the exe name.
     string DisplayName(string exe)
     {
-        if (Browsers.IsSite(exe)) return exe + " (website)";
+        if (Browsers.IsSite(exe)) return exe;
         string name;
         if (programNames.TryGetValue(exe, out name)) return name;
         name = DescriptionOf(RunningPath(exe)) ?? DescriptionOf(AppPath(exe));

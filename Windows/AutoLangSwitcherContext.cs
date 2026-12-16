@@ -335,11 +335,11 @@ partial class AutoLangSwitcherContext : ApplicationContext
     }
 
     // ---------------------------------------------------------------- Tray UI
-    void ForgetAll()
+    void ForgetAll(bool sites)
     {
-        if (MessageBox.Show("Forget the remembered keyboard layout for all apps?", Title,
+        if (MessageBox.Show("Forget the remembered keyboard layout for all " + (sites ? "websites" : "apps") + "?", Title,
             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        map.Clear();
+        foreach (string key in new List<string>(map.Keys)) if (Browsers.IsSite(key) == sites) map.Remove(key);
         SaveNow();
     }
 
