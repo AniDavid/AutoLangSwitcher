@@ -63,6 +63,21 @@ static partial class Win32
         return sb.ToString();
     }
 
+    // Is the typing going into the browser's address bar? Checked on every poll while a browser is in front.
+    public static bool InAddressBar(string exe)
+    {
+        try
+        {
+            AutomationElement focus = AutomationElement.FocusedElement;
+            if (focus == null) return false;
+            AutomationElement.AutomationElementInformation f = focus.Current;
+            return exe.Equals("firefox.exe", StringComparison.OrdinalIgnoreCase)
+                ? f.AutomationId == "urlbar-input"
+                : f.ClassName == "OmniboxViewViews";   // Chrome, Edge, Brave
+        }
+        catch (Exception) { return false; }
+    }
+
     // The website shown in a browser window, from its address bar; null if there is none or it can't be read.
     // shortcut: runs on the UI thread, so a hung browser can stall it briefly; it only runs when the window or its title changes.
     public static string SiteOf(IntPtr hwnd, string exe)

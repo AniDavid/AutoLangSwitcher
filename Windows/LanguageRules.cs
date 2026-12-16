@@ -50,6 +50,16 @@ class LanguageMemory
         return true;
     }
 
+    // A program's language right now, without counting it as brought to the front: its lock, else the remembered one.
+    public IntPtr Current(string exe)
+    {
+        IntPtr remembered;
+        Map.TryGetValue(exe, out remembered);
+        LangRule rule;
+        Rules.TryGetValue(exe, out rule);
+        return Wanted(rule, false, remembered);
+    }
+
     public bool IsLocked(string exe)
     {
         LangRule r;
@@ -262,6 +272,10 @@ partial class AutoLangSwitcherContext
         running.Remove(40);
         running.Add(41);
         check(m.Focus("outlook.exe", 41, out why) == he, "sequence: with both rules, reopened it starts in the start language again");
+
+        // Current: what a program has now (a website new to it starts in its browser's), without counting a start.
+        check(m.Current("code.exe") == en && m.Current("notepad.exe") == he && m.Current("unknown.exe") == IntPtr.Zero,
+            "a program's current language is its lock, else the remembered one");
 
         string exe;
         bool lockRule;

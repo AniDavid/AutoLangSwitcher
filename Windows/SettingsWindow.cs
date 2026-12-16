@@ -620,8 +620,8 @@ For example: your own language in WhatsApp, English in your code editor.</p>
 </ul>
 <div class='note'>It remembers by <b>program</b>, not by window. In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by
 <b>website</b> instead: gmail.com and github.com can each have their own language, in every tab and every browser. Websites are listed on the
-<b>Sites</b> tab, and can have a <b>Start in</b> or <b>Locked to</b> language too. The new tab page and the browser's own pages
-use the browser's language.</div>
+<b>Sites</b> tab, and can have a <b>Start in</b> or <b>Locked to</b> language too. The browser's own language (its row on the
+<b>Apps</b> tab) is used in the address bar, on the new tab page and the browser's own pages, and for a website the first time you open it.</div>
 
 <h2>The tray menu</h2>
 {IMG:tray}

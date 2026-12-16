@@ -43,6 +43,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     string curApp = null;   // the program in front
     uint curPid;
     string curTitle;        // a browser's title; when it changes (another tab or page) the site is read again
+    string curSite;         // in a browser: the website shown (or the browser, if none), whatever has the focus
     int ignoreUntil = 0;   // Environment.TickCount after which recording resumes
     IntPtr expected = IntPtr.Zero;      // layout an automatic switch asked for, checked by Poll
     int retries = 0;                    // re-requests already made for the current switch
@@ -172,7 +173,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
         curPid = pid;
         curTitle = Win32.TitleOf(hwnd);
         if (exe != null && !paused) NoteProgramName(exe, pid);
-        SwitchTo(paused ? exe : Browsers.KeyOf(hwnd, exe));
+        curSite = paused ? exe : Browsers.KeyOf(hwnd, exe);
+        SwitchTo(curSite);
     }
 
     // Gives the window in front (curHwnd) the language remembered for key: a program, or a website in a browser.
@@ -186,6 +188,12 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
         string why;
         IntPtr wanted = memory.Focus(exe, curPid, out why);
+        // A website not used before starts in the browser's language.
+        if (wanted == IntPtr.Zero && Browsers.IsSite(exe) && curApp != null)
+        {
+            wanted = memory.Current(curApp);
+            why = " (new website: " + curApp + "'s language)";
+        }
         if (wanted == IntPtr.Zero)
         {
             Log("focus " + exe + ": not remembered yet");
@@ -240,13 +248,16 @@ partial class AutoLangSwitcherContext : ApplicationContext
             expected = IntPtr.Zero;
         }
         Record(curExe, now);
-        // Another tab or page in a browser: if it is another website, switch to its language.
+        // In a browser: another tab or page may be another website, and the address bar has the browser's own language.
         if (curApp != null && Browsers.Names.Contains(curApp))
         {
             string title = Win32.TitleOf(curHwnd);
-            if (title == curTitle) return;
-            curTitle = title;
-            string key = Browsers.KeyOf(curHwnd, curApp);
+            if (title != curTitle)
+            {
+                curTitle = title;
+                curSite = Browsers.KeyOf(curHwnd, curApp);
+            }
+            string key = Win32.InAddressBar(curApp) ? curApp : curSite;
             if (key != curExe) SwitchTo(key);
         }
     }
