@@ -138,8 +138,11 @@ partial class AutoLangSwitcherContext
         Button removeAll = MakeButton("Remove all");
         Dictionary<string, IntPtr> layoutOf = new Dictionary<string, IntPtr>();   // dropdown text -> layout
         bool filling = false;
+        Label appsHint = new Label();
         Action fillApps = delegate
         {
+            if (sites && !sitesOn) appsHint.Text = "Off: each browser has one language. Turn it on on the General tab.";
+            else if (sites) appsHint.Text = "Websites you used in a browser. Type one to add it, then choose its language.";
             filling = true;
             grid.Rows.Clear();
             // Remembered programs, plus locked ones that never got a remembered language, by name.
@@ -245,12 +248,11 @@ partial class AutoLangSwitcherContext
             }
         };
         removeAll.Click += delegate { ForgetAll(sites); fillApps(); };
-        Label appsHint = new Label();
         appsHint.AutoSize = true;
         appsHint.ForeColor = SystemColors.GrayText;
         appsHint.Margin = new Padding(12, 8, 3, 3);
         appsHint.Text = sites
-            ? "Websites you used in a browser. Type one to add it, then choose its language."
+            ? "Websites you used in a browser. Type one to add it, then choose its language."   // see fillApps when it's off
             : "Click a Start in or Locked to cell to choose a language. Right-click to forget a program,\nor to change several selected programs at once.";
         FlowLayoutPanel bar = MakeButtonBar(removeAll);
         TabPage appsTab = MakeTab(sites ? "Sites" : "Apps", grid, bar);
@@ -353,6 +355,13 @@ partial class AutoLangSwitcherContext
         capsBox.Checked = capsBadgeOn;
         capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
         general.Controls.Add(capsBox);
+
+        CheckBox sitesBox = new CheckBox();
+        sitesBox.Text = "Remember the language per website in browsers (the Sites tab)";
+        sitesBox.AutoSize = true;
+        sitesBox.Checked = sitesOn;
+        sitesBox.CheckedChanged += delegate { SetSites(sitesBox.Checked); };
+        general.Controls.Add(sitesBox);
 
         CheckBox smartBox = new CheckBox();
         smartBox.Text = "Smart Keyboard Auto Switch: fix words typed in the wrong keyboard language";
@@ -639,7 +648,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 </table>
 {IMG:sites}
 <table>
-<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
+<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
 <tr><td class='k'>Log</td><td>What it has been doing:
@@ -695,6 +704,10 @@ to it. <b>Start in</b> gives it the language the first time you go to it after t
 visiting it, type it next to <b>Add</b> on the <b>Sites</b> tab.</li>
 <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart switch</b> box on the <b>Apps</b> tab), not per
 website: few websites use letter keys as commands.</li>
+<li>To turn it off, untick <b>Remember the language per website in browsers</b> on the <b>General</b> tab: each browser then has
+one language again, and the address bar isn't read. The websites already saved are kept (for when you turn it back on); delete
+them with <b>Remove all</b> on the <b>Sites</b> tab.</li>
+<li><b>Privacy:</b> the list of websites is kept only on this PC, with the program languages, and is never sent anywhere.</li>
 <li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them. Websites you already have
 still get their language, but a new website gets the browser's language and isn't added to the <b>Sites</b> tab, and switches you
 make there aren't saved.</li>

@@ -18,7 +18,7 @@ There's nothing to set up. Use your computer as usual:
 - When you come back to that program later, even after a restart, its language comes back automatically.
 - To change a program's language, just switch it again. The new choice replaces the old one.
 
-It remembers by program, not by window. In a web browser on Windows (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by website instead, so gmail.com and github.com can each have their own language in every tab (listed on the **Sites** tab). The address bar, the new tab page and websites you haven't used yet get the browser's own language. Nothing is remembered from private windows (InPrivate, Incognito, Private Browsing). On the Mac all browser tabs still share one language.
+It remembers by program, not by window. In a web browser on Windows (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by website instead, so gmail.com and github.com can each have their own language in every tab (listed on the **Sites** tab). The address bar, the new tab page and websites you haven't used yet get the browser's own language. Nothing is remembered from private windows (InPrivate, Incognito, Private Browsing). The list of websites stays on your PC; to turn the feature off, untick **Remember the language per website in browsers** on the **General** tab. On the Mac all browser tabs still share one language.
 
 **Language rules** (optional): to give a program a fixed language instead of the last one you used, choose one in its **Start in** or **Locked to** column on the **Apps** tab of the Settings window:
 

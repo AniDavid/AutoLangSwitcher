@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 // Tray app: watches which app has focus, remembers its layout and restores it on return.
 partial class AutoLangSwitcherContext : ApplicationContext
@@ -45,6 +46,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     string curTitle;        // a browser's title; when it changes (another tab or page) the site is read again
     string curSite;         // in a browser: the website shown (or the browser, if none), whatever has the focus
     bool curPrivate;        // a private browser window: nothing is remembered from it
+    bool sitesOn = true;    // remember per website in browsers (General tab); off: a browser is one program, as before
     int ignoreUntil = 0;   // Environment.TickCount after which recording resumes
     IntPtr expected = IntPtr.Zero;      // layout an automatic switch asked for, checked by Poll
     int retries = 0;                    // re-requests already made for the current switch
@@ -81,6 +83,12 @@ partial class AutoLangSwitcherContext : ApplicationContext
             " app(s) loaded, focus hook " + (hook != IntPtr.Zero ? "OK" : "FAILED"));
 
         LoadCapsBadgeSetting();
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                if (k != null) sitesOn = Convert.ToInt32(k.GetValue("Sites", 1)) == 1;
+        }
+        catch (Exception ex) { Log("could not read the websites setting: " + ex.Message); }
 
         // Poll the active app's layout so changes (Alt+Shift, Win+Space) are remembered
         pollTimer.Interval = 300;
@@ -174,7 +182,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         curPid = pid;
         curTitle = Win32.TitleOf(hwnd);
         if (exe != null && !paused) NoteProgramName(exe, pid);
-        curPrivate = exe != null && Browsers.Names.Contains(exe) && Win32.IsPrivateWindow(hwnd);
+        curPrivate = sitesOn && exe != null && Browsers.Names.Contains(exe) && Win32.IsPrivateWindow(hwnd);
         if (curPrivate) Log("focus " + exe + ": private window, nothing is remembered from it");
         curSite = paused ? exe : SiteKey(hwnd, exe);
         SwitchTo(curSite);
@@ -254,21 +262,40 @@ partial class AutoLangSwitcherContext : ApplicationContext
         // In a browser: another tab or page may be another website, and the address bar has the browser's own language.
         if (curApp != null && Browsers.Names.Contains(curApp))
         {
-            string title = Win32.TitleOf(curHwnd);
-            if (title != curTitle)
+            string key = curApp;
+            if (sitesOn)
             {
-                curTitle = title;
-                curSite = SiteKey(curHwnd, curApp);
+                string title = Win32.TitleOf(curHwnd);
+                if (title != curTitle)
+                {
+                    curTitle = title;
+                    curSite = SiteKey(curHwnd, curApp);
+                }
+                if (!Win32.InAddressBar(curApp)) key = curSite;
             }
-            string key = Win32.InAddressBar(curApp) ? curApp : curSite;
             if (key != curExe) SwitchTo(key);
         }
+    }
+
+    void SetSites(bool on)
+    {
+        sitesOn = on;
+        curTitle = null;   // read the website again on the next poll
+        if (!on) curPrivate = false;
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                k.SetValue("Sites", on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception ex) { Log("could not save the websites setting: " + ex.Message); }
+        Log("websites in browsers: " + (on ? "on" : "off"));
     }
 
     // What a browser window's language is remembered by. A website not seen before, in a private window, gets the browser's
     // language and its name isn't kept (not even in the log).
     string SiteKey(IntPtr hwnd, string exe)
     {
+        if (!sitesOn) return exe;
         string key = Browsers.KeyOf(hwnd, exe);
         return curPrivate && Browsers.IsSite(key) && !map.ContainsKey(key) && !rules.ContainsKey(key) ? exe : key;
     }
