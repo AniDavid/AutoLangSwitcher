@@ -43,6 +43,7 @@ partial class AutoLangSwitcherContext
                 delegate { SetRule(exes, lockRule, IntPtr.Zero); done(); });
             none.Checked = now == IntPtr.Zero;
             sub.DropDownItems.Add(none);
+            sub.Enabled = !sites || sitesOn;   // websites' rules do nothing while the feature is off
             menu.Items.Add(sub);
         }
         if (!sites) AddSmartItem(menu, exes, done);
@@ -139,8 +140,10 @@ partial class AutoLangSwitcherContext
         Dictionary<string, IntPtr> layoutOf = new Dictionary<string, IntPtr>();   // dropdown text -> layout
         bool filling = false;
         Label appsHint = new Label();
+        List<Control> offOnly = new List<Control>();   // Sites tab: usable only while the feature is on (General tab)
         Action fillApps = delegate
         {
+            foreach (Control c in offOnly) c.Enabled = sitesOn;
             if (sites && !sitesOn) appsHint.Text = "Off: each browser has one language. Turn it on on the General tab.";
             else if (sites) appsHint.Text = "Websites you used in a browser. Type one to add it, then choose its language.";
             filling = true;
@@ -183,6 +186,12 @@ partial class AutoLangSwitcherContext
                     }
                     cell.Value = set == IntPtr.Zero ? NoRule : LayoutLabel(set);
                     StyleRuleCell(cell, c == 3);
+                    if (sites && !sitesOn)
+                    {
+                        cell.ReadOnly = true;
+                        cell.Style.ForeColor = SystemColors.GrayText;
+                        cell.Style.BackColor = SystemColors.Control;
+                    }
                 }
             }
             grid.CurrentCell = null;   // nothing selected until the user clicks
@@ -278,6 +287,8 @@ partial class AutoLangSwitcherContext
                 addSite();
                 e.SuppressKeyPress = true;
             };
+            offOnly.Add(siteBox);
+            offOnly.Add(add);
             bar.Controls.Add(siteBox);
             bar.Controls.Add(add);
         }
@@ -705,8 +716,8 @@ visiting it, type it next to <b>Add</b> on the <b>Sites</b> tab.</li>
 <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart switch</b> box on the <b>Apps</b> tab), not per
 website: few websites use letter keys as commands.</li>
 <li>To turn it off, untick <b>Remember the language per website in browsers</b> on the <b>General</b> tab: each browser then has
-one language again, and the address bar isn't read. The websites already saved are kept (for when you turn it back on); delete
-them with <b>Remove all</b> on the <b>Sites</b> tab.</li>
+one language again, and the address bar isn't read. The websites already saved are kept (for when you turn it back on), with
+their languages and rules greyed out on the <b>Sites</b> tab; delete them there with <b>Remove all</b> or right-click, <b>Forget</b>.</li>
 <li><b>Privacy:</b> the list of websites is kept only on this PC, with the program languages, and is never sent anywhere.</li>
 <li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them. Websites you already have
 still get their language, but a new website gets the browser's language and isn't added to the <b>Sites</b> tab, and switches you
