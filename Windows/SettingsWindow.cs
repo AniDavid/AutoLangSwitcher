@@ -174,6 +174,11 @@ partial class AutoLangSwitcherContext
                 DataGridViewRow row = grid.Rows[i];
                 row.Tag = exe;
                 row.Cells[0].ToolTipText = exe;
+                if (Browsers.IsSite(exe))
+                {
+                    row.Cells[4] = new DataGridViewTextBoxCell();   // smart switch is set per program, not per website
+                    row.Cells[4].ReadOnly = true;
+                }
                 for (int c = 2; c <= 3; c++)
                 {
                     DataGridViewComboBoxCell cell = (DataGridViewComboBoxCell)row.Cells[c];
@@ -562,7 +567,10 @@ For example: your own language in WhatsApp, English in your code editor.</p>
 <li>When you come back to that program, even after a restart, its language comes back by itself.</li>
 <li>To change a program's language, just switch it again. The new choice replaces the old one.</li>
 </ul>
-<div class='note'>It remembers by <b>program</b>, not by window or tab: all browser tabs share one language.</div>
+<div class='note'>It remembers by <b>program</b>, not by window. In a web browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) it remembers by
+<b>website</b> instead: gmail.com and github.com can each have their own language, in every tab and every browser. Websites are listed on the
+<b>Apps</b> tab like programs, and can have a <b>Start in</b> or <b>Locked to</b> language too. The new tab page and the browser's own pages
+use the browser's language.</div>
 
 <h2>The tray menu</h2>
 {IMG:tray}

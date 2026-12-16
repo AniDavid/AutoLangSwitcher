@@ -39,7 +39,10 @@ partial class AutoLangSwitcherContext : ApplicationContext
     readonly uint ownPid = (uint)Process.GetCurrentProcess().Id;
 
     IntPtr curHwnd = IntPtr.Zero;
-    string curExe = null;
+    string curExe = null;   // what the language is remembered by: the program, or in a browser the website
+    string curApp = null;   // the program in front
+    uint curPid;
+    string curTitle;        // a browser's title; when it changes (another tab or page) the site is read again
     int ignoreUntil = 0;   // Environment.TickCount after which recording resumes
     IntPtr expected = IntPtr.Zero;      // layout an automatic switch asked for, checked by Poll
     int retries = 0;                    // re-requests already made for the current switch
@@ -165,14 +168,24 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
         // 2. Switch to the new app.
         curHwnd = hwnd;
+        curApp = exe;
+        curPid = pid;
+        curTitle = Win32.TitleOf(hwnd);
+        if (exe != null && !paused) NoteProgramName(exe, pid);
+        SwitchTo(paused ? exe : Browsers.KeyOf(hwnd, exe));
+    }
+
+    // Gives the window in front (curHwnd) the language remembered for key: a program, or a website in a browser.
+    void SwitchTo(string exe)
+    {
+        IntPtr hwnd = curHwnd;
         curExe = exe;
         expected = IntPtr.Zero;
         failedLayout = IntPtr.Zero;
         if (exe == null || paused) return;
 
-        NoteProgramName(exe, pid);
         string why;
-        IntPtr wanted = memory.Focus(exe, pid, out why);
+        IntPtr wanted = memory.Focus(exe, curPid, out why);
         if (wanted == IntPtr.Zero)
         {
             Log("focus " + exe + ": not remembered yet");
@@ -227,6 +240,15 @@ partial class AutoLangSwitcherContext : ApplicationContext
             expected = IntPtr.Zero;
         }
         Record(curExe, now);
+        // Another tab or page in a browser: if it is another website, switch to its language.
+        if (curApp != null && Browsers.Names.Contains(curApp))
+        {
+            string title = Win32.TitleOf(curHwnd);
+            if (title == curTitle) return;
+            curTitle = title;
+            string key = Browsers.KeyOf(curHwnd, curApp);
+            if (key != curExe) SwitchTo(key);
+        }
     }
 
     void Record(string exe, IntPtr hkl)

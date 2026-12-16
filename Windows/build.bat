@@ -12,6 +12,8 @@ if not exist "%CSC%" (
 
 "%CSC%" /nologo /target:winexe /optimize+ /out:AutoLangSwitcher.exe ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
+    /lib:"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\WPF" /lib:"%WINDIR%\Microsoft.NET\Framework\v4.0.30319\WPF" ^
+    /r:UIAutomationClient.dll /r:UIAutomationTypes.dll ^
     /resource:Help\help-apps.png,help-apps.png /resource:Help\help-general.png,help-general.png ^
     /resource:Help\help-off.png,help-off.png /resource:Help\help-rules.png,help-rules.png ^
     /resource:Help\help-tray.png,help-tray.png /resource:Help\help-words.png,help-words.png ^
