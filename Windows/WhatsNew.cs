@@ -14,15 +14,26 @@ ul { margin: 6px 0; padding-left: 22px; }
 li { margin: 3px 0; }
 </style></head><body>
 
-<h1>What's new in 1.5.0</h1>
+<h1>What's new in 1.6.0</h1>
 <div class='latest'><ul>
-<li><b>Caps Lock badge:</b> while Caps Lock is on, an orange <b>A</b> appears under the text cursor, so you see it where you type.
-In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window.
-Turn it off on the <b>General</b> tab.</li>
-<li><b>What's new</b> tab: this page.</li>
+<li><b>Websites in browsers:</b> in Edge, Chrome, Firefox, Brave, Opera and Vivaldi the language is remembered per website, not for
+the whole browser. Gmail can be in your own language and GitHub in English, and switching tabs switches the keyboard.</li>
+<li><b>Sites</b> tab: your websites and their languages, with <b>Start in</b> and <b>Locked to</b> rules like programs. Type a website
+next to <b>Add</b> to set it up before visiting it.</li>
+<li>The <b>address bar</b>, the new tab page and websites you open for the first time get the browser's own language (its row on the
+<b>Apps</b> tab).</li>
+<li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them.</li>
+<li>Turn it off on the <b>General</b> tab: <b>Remember the language per website in browsers</b>. See <b>Websites in browsers</b> in Help.</li>
 </ul></div>
 
 <h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.5.0 <span class='date'>December 14, 2026</span></h2>
+<ul>
+<li><b>Caps Lock badge:</b> while Caps Lock is on, an orange <b>A</b> appears under the text cursor (a bigger one at the bottom of
+the window in programs that don't say where their text cursor is). Turn it off on the <b>General</b> tab.</li>
+<li><b>What's new</b> tab.</li>
+</ul>
 
 <h2>1.4.4 <span class='date'>December 3, 2026</span></h2>
 <ul><li>Words tab and Help: <b>My words</b> is one list for all your keyboard languages; write each word in its own language's letters.</li></ul>
