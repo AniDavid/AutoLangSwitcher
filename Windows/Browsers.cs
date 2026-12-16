@@ -25,6 +25,21 @@ static class Browsers
         return exe != null && Names.Contains(exe) ? Win32.SiteOf(hwnd, exe) ?? exe : exe;
     }
 
+    // Private windows: Edge "... - [InPrivate] - Microsoft Edge", Chrome "... (Incognito)", Firefox "... Private Browsing",
+    // Brave "... (Private)". English names; other languages are caught by the profile button (Win32.IsPrivateWindow).
+    public static bool IsPrivateTitle(string title)
+    {
+        if (string.IsNullOrEmpty(title)) return false;
+        return title.Contains("[InPrivate]") || title.EndsWith("(Incognito)") || title.EndsWith("(Private)") ||
+            title.EndsWith("Private Browsing");
+    }
+
+    // The name of a Chromium browser's profile button in a private window.
+    public static bool IsPrivateButtonName(string name)
+    {
+        return name.Contains("InPrivate") || name.Contains("Incognito") || name.StartsWith("Private");
+    }
+
     // "mail.google.com/mail/u/0" -> "mail.google.com", "https://www.github.com/x" -> "github.com". Null for anything
     // that isn't a web address: the new tab page, browser pages (edge://settings), a search being typed, localhost.
     public static string HostOf(string text)
@@ -49,6 +64,12 @@ static class Browsers
         check(HostOf("edge://newtab") == null && HostOf("chrome://settings") == null, "site: browser pages are not sites");
         check(HostOf("") == null && HostOf("localhost:3000") == null, "site: empty bar and localhost are not sites");
         check(IsSite("gmail.com") && !IsSite("chrome.exe"), "site: sites and programs are told apart");
+        check(IsPrivateTitle("Example Domain - [InPrivate] - Microsoft\u200b Edge") && IsPrivateTitle("New Tab - Google Chrome (Incognito)") &&
+            IsPrivateTitle("Mozilla Firefox Private Browsing"), "private: Edge, Chrome and Firefox private windows are recognized by their title");
+        check(!IsPrivateTitle("Private messages - Gmail - Google Chrome") && !IsPrivateTitle("ynet - Personal - Microsoft Edge"),
+            "private: a page with Private in its title is not a private window");
+        check(IsPrivateButtonName("InPrivate browsing") && IsPrivateButtonName("Incognito") && !IsPrivateButtonName("Personal Profile"),
+            "private: the profile button of a private window");
     }
 }
 
@@ -74,6 +95,22 @@ static partial class Win32
             return exe.Equals("firefox.exe", StringComparison.OrdinalIgnoreCase)
                 ? f.AutomationId == "urlbar-input"
                 : f.ClassName == "OmniboxViewViews";   // Chrome, Edge, Brave
+        }
+        catch (Exception) { return false; }
+    }
+
+    // A private window (InPrivate, Incognito, Private Browsing): nothing seen in it is saved. The title says so in English;
+    // in Chrome-based browsers the profile button also says so, which catches some other languages.
+    public static bool IsPrivateWindow(IntPtr hwnd)
+    {
+        if (Browsers.IsPrivateTitle(TitleOf(hwnd))) return true;
+        try
+        {
+            Condition avatar = new OrCondition(
+                new PropertyCondition(AutomationElement.ClassNameProperty, "AvatarToolbarButton"),
+                new PropertyCondition(AutomationElement.ClassNameProperty, "EdgeAvatarToolbarButton"));
+            AutomationElement button = AutomationElement.FromHandle(hwnd).FindFirst(TreeScope.Descendants, avatar);
+            return button != null && Browsers.IsPrivateButtonName(button.Current.Name);
         }
         catch (Exception) { return false; }
     }

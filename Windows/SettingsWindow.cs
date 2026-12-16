@@ -695,6 +695,9 @@ to it. <b>Start in</b> gives it the language the first time you go to it after t
 visiting it, type it next to <b>Add</b> on the <b>Sites</b> tab.</li>
 <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart switch</b> box on the <b>Apps</b> tab), not per
 website: few websites use letter keys as commands.</li>
+<li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them. Websites you already have
+still get their language, but a new website gets the browser's language and isn't added to the <b>Sites</b> tab, and switches you
+make there aren't saved.</li>
 <li>In Opera and Vivaldi the address bar doesn't get the browser's language; websites work as above.</li>
 </ul>
 

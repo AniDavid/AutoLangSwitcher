@@ -44,6 +44,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     uint curPid;
     string curTitle;        // a browser's title; when it changes (another tab or page) the site is read again
     string curSite;         // in a browser: the website shown (or the browser, if none), whatever has the focus
+    bool curPrivate;        // a private browser window: nothing is remembered from it
     int ignoreUntil = 0;   // Environment.TickCount after which recording resumes
     IntPtr expected = IntPtr.Zero;      // layout an automatic switch asked for, checked by Poll
     int retries = 0;                    // re-requests already made for the current switch
@@ -173,7 +174,9 @@ partial class AutoLangSwitcherContext : ApplicationContext
         curPid = pid;
         curTitle = Win32.TitleOf(hwnd);
         if (exe != null && !paused) NoteProgramName(exe, pid);
-        curSite = paused ? exe : Browsers.KeyOf(hwnd, exe);
+        curPrivate = exe != null && Browsers.Names.Contains(exe) && Win32.IsPrivateWindow(hwnd);
+        if (curPrivate) Log("focus " + exe + ": private window, nothing is remembered from it");
+        curSite = paused ? exe : SiteKey(hwnd, exe);
         SwitchTo(curSite);
     }
 
@@ -255,15 +258,25 @@ partial class AutoLangSwitcherContext : ApplicationContext
             if (title != curTitle)
             {
                 curTitle = title;
-                curSite = Browsers.KeyOf(curHwnd, curApp);
+                curSite = SiteKey(curHwnd, curApp);
             }
             string key = Win32.InAddressBar(curApp) ? curApp : curSite;
             if (key != curExe) SwitchTo(key);
         }
     }
 
+    // What a browser window's language is remembered by. A website not seen before, in a private window, gets the browser's
+    // language and its name isn't kept (not even in the log).
+    string SiteKey(IntPtr hwnd, string exe)
+    {
+        string key = Browsers.KeyOf(hwnd, exe);
+        return curPrivate && Browsers.IsSite(key) && !map.ContainsKey(key) && !rules.ContainsKey(key) ? exe : key;
+    }
+
     void Record(string exe, IntPtr hkl)
     {
+        if (curPrivate) return;   // the window in front (curHwnd) is private
+
         if (exe == null || hkl == IntPtr.Zero || hkl == failedLayout) return;
         IntPtr old;
         if (!memory.Record(exe, hkl, out old)) return;   // unchanged, or locked
