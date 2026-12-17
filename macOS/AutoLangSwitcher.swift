@@ -200,11 +200,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Only one copy at a time
-        if let id = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
-            NSApp.terminate(nil)
-            return
+        // Only one copy at a time: the one just opened wins, so opening a new version (say from the DMG) replaces an
+        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar.
+        if let id = Bundle.main.bundleIdentifier {
+            let me = NSRunningApplication.current.processIdentifier
+            NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                .filter { $0.processIdentifier != me }.forEach { $0.terminate() }
         }
         // An older Keyboard Memory would fight over the input source; close it.
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.legacyBundleID).forEach { $0.terminate() }
@@ -214,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ?? UserDefaults(suiteName: Self.legacyBundleID)?.dictionary(forKey: defaultsKey) as? [String: String]
         map = savedMap ?? [:]
         migrateLaunchAgent()
+        pointLaunchAgentHere()
         startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
         smart.load()
@@ -511,6 +513,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard fm.fileExists(atPath: legacy.path) else { return }
         if !fm.fileExists(atPath: launchAgentURL(Self.agentLabel).path) { writeLaunchAgent() }
         if fm.fileExists(atPath: launchAgentURL(Self.agentLabel).path) { try? fm.removeItem(at: legacy) }
+    }
+
+    // Start at Login opens the copy in use, so an older copy somewhere else (an earlier build.sh one in ~/Applications)
+    // doesn't come back at the next login.
+    func pointLaunchAgentHere() {
+        guard Self.isInstalled(Bundle.main.bundlePath),
+              let agent = NSDictionary(contentsOf: launchAgentURL(Self.agentLabel)),
+              let args = agent["ProgramArguments"] as? [String], args.first != Bundle.main.executablePath else { return }
+        writeLaunchAgent()
+        log("Start at Login now opens \(Bundle.main.bundlePath) (was \(args.first ?? "?"))")
     }
 
     // A new install starts at login unless the user turns that off. Done once, so unticking the box sticks, and an
