@@ -1,6 +1,6 @@
 # AutoLangSwitcher
 
-**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · **macOS: [Download the DMG](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg)** ([how to install](#macos)) · **[Download page](https://anidavid.github.io/AutoLangSwitcher/)**
+**Windows: [Download the installer](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi)** or run `winget install AniDavid.AutoLangSwitcher` · **macOS: [Download the DMG](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.1.dmg)** ([how to install](#macos)) · **[Download page](https://anidavid.github.io/AutoLangSwitcher/)**
 
 ## Why
 
@@ -105,7 +105,7 @@ Requires macOS 11 (Big Sur) or later.
 
 **Install**
 
-1. Download [AutoLangSwitcher-1.6.0.dmg](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg). It works on both Apple Silicon and Intel Macs.
+1. Download [AutoLangSwitcher-1.6.1.dmg](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.1.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **AutoLangSwitcher** onto the **Applications** folder.
 3. Open AutoLangSwitcher from Applications. The app isn't signed with an Apple developer account, so macOS may block it the first time. If it does, close the message, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
 4. A keyboard icon with a small arrow badge appears in the menu bar. On a new install it also starts when you log in; to turn that off, click the icon, choose **Settings…**, and untick **Start at Login** on the **General** tab.
