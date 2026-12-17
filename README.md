@@ -112,7 +112,7 @@ Requires macOS 11 (Big Sur) or later.
 
 **Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
 
-**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
 
 **Or build it from source**
 

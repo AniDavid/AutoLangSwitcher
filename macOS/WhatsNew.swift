@@ -1,0 +1,85 @@
+import Cocoa
+
+// The What's new tab: the latest version's changes, then the history. Newest first; add an entry with each release.
+// Mac changes only (the Windows app has its own). NSAttributedString reads simple HTML and CSS only.
+extension AppDelegate {
+    static let whatsNewHTML = """
+        <html><head><meta charset='utf-8'><style>
+        body { font-family: -apple-system, 'Helvetica Neue', sans-serif; font-size: 13px; color: #222; }
+        h1 { font-size: 20px; color: #1a5fb4; margin: 0 0 4px; }
+        h2 { font-size: 15px; color: #1a5fb4; margin: 18px 0 4px; }
+        .date { color: #777; font-weight: normal; font-size: 12px; }
+        li { margin: 2px 0; }
+        </style></head><body>
+
+        <h1>What's new in 1.6.1</h1>
+        <ul>
+        <li><b>Caps Lock badge:</b> while Caps Lock is on, an orange <b>A</b> appears under the text cursor (a bigger one at the bottom of
+        the window in apps that don't say where their text cursor is). Finding the text cursor needs the Accessibility permission.
+        Turn it off on the <b>General</b> tab.</li>
+        <li><b>What's new</b> tab.</li>
+        </ul>
+
+        <h1>Version history</h1>
+
+        <h2>1.6.0 <span class='date'>December 16, 2026</span></h2>
+        <ul>
+        <li><b>Websites in browsers:</b> in Safari, Chrome, Edge, Firefox, Brave, Opera and Vivaldi the input source is remembered per
+        website, not for the whole browser. Needs the Accessibility permission.</li>
+        <li><b>Sites</b> tab: your websites with <b>Start in</b> and <b>Locked to</b> rules. The address field, the new tab page and new
+        websites get the browser's own input source. Nothing is remembered from private windows.</li>
+        <li>Turn it off on the <b>General</b> tab.</li>
+        <li>A ready-made app to download (a DMG), for Apple Silicon and Intel Macs. A new install starts at login.</li>
+        </ul>
+
+        <h2>1.5.0 <span class='date'>December 14, 2026</span></h2>
+        <ul><li>Builds and runs on macOS 11 Big Sur and older Intel Macs (Swift 5.4).</li></ul>
+
+        <h2>1.4.4 <span class='date'>December 3, 2026</span></h2>
+        <ul><li>Words tab and Help: <b>My words</b> is one list for all your input sources; write each word in its own language's letters.</li></ul>
+
+        <h2>1.4.3 <span class='date'>December 1, 2026</span></h2>
+        <ul><li>Help uses examples in several languages: AutoLangSwitcher works with any input sources.</li></ul>
+
+        <h2>1.4.0 <span class='date'>November 30, 2026</span></h2>
+        <ul>
+        <li><b>My words:</b> slang, names and other words the dictionary doesn't know are left alone, and fixed when typed in the wrong input source.</li>
+        <li>Hebrew prefixes and plural endings on English words are fixed too (only the English part changes).</li>
+        <li>New <b>Words</b> tab for My words and the never-change list.</li>
+        </ul>
+
+        <h2>1.3.1 <span class='date'>November 21, 2026</span></h2>
+        <ul><li>Words typed with Caps Lock on in the wrong input source are fixed, and Caps Lock is turned off.</li></ul>
+
+        <h2>1.3.0 <span class='date'>November 21, 2026</span></h2>
+        <ul>
+        <li><b>Language rules:</b> <b>Locked to</b> gives an app the same input source every time it comes to the front; <b>Start in</b> gives it one when it opens.</li>
+        <li>A clearer <b>Apps</b> tab: apps by name, with popups for the rules and a Smart switch tick box.</li>
+        <li><b>Help</b> in the menu bar menu, and the Help tab became a full manual with pictures.</li>
+        </ul>
+
+        <h2>1.2.1 <span class='date'>November 19, 2026</span></h2>
+        <ul><li>Smart switch stays off in code editors and terminals; the list is on the new <b>Smart switch off</b> tab.</li></ul>
+
+        <h2>1.2.0 <span class='date'>November 18, 2026</span></h2>
+        <ul>
+        <li>Words followed by punctuation are checked too, and Return is handled.</li>
+        <li>Choose your fix key; the same key undoes a fix. A fix you undo goes on the never-change list.</li>
+        <li>Works with any keyboard layout (AZERTY, QWERTZ, Dvorak...).</li>
+        </ul>
+
+        <h2>1.1.0 <span class='date'>November 18, 2026</span></h2>
+        <ul><li><b>Smart Keyboard Auto Switch:</b> words typed in the wrong input source are suggested for fixing, or fixed automatically. Off by default.</li></ul>
+
+        <h2>1.0.3 <span class='date'>November 15, 2026</span></h2>
+        <ul><li>The menu bar icon turns orange and shows a capital A while Caps Lock is on.</li></ul>
+
+        <h2>1.0.2 <span class='date'>November 15, 2026</span></h2>
+        <ul><li>The <b>Settings</b> window, with the same tabs as on Windows.</li></ul>
+
+        <h2>1.0.0 <span class='date'>November 13, 2026</span></h2>
+        <ul><li>First release: remembers the input source of each app and switches back to it.</li></ul>
+
+        </body></html>
+        """
+}
