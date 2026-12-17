@@ -108,11 +108,11 @@ Requires macOS 11 (Big Sur) or later.
 1. Download [AutoLangSwitcher-1.6.0.dmg](https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **AutoLangSwitcher** onto the **Applications** folder.
 3. Open AutoLangSwitcher from Applications. The app isn't signed with an Apple developer account, so macOS may block it the first time. If it does, close the message, go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
-4. A keyboard icon with a small arrow badge appears in the menu bar. Click it, choose **Settings…**, and on the **General** tab check that **Start at Login** is ticked. (Versions after 1.6.0 tick it by themselves on a new install; untick it if you don't want it.)
+4. A keyboard icon with a small arrow badge appears in the menu bar. On a new install it also starts when you log in; to turn that off, click the icon, choose **Settings…**, and untick **Start at Login** on the **General** tab.
 
 **Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
 
-**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
 
 **Or build it from source**
 

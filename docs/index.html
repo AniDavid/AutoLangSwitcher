@@ -145,7 +145,7 @@
     </button>
     <button type="button" aria-pressed="false" aria-controls="mac" data-os="mac">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 19h20l-1.5-2h-17z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      <span><strong>macOS</strong><small>Build from source</small></span>
+      <span><strong>macOS</strong><small>Disk image</small></span>
     </button>
   </div>
 
@@ -168,21 +168,21 @@
   <section class="steps" id="mac" hidden>
     <h2>Install on macOS</h2>
     <ol>
-      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">
+      <li><a class="button" href="https://github.com/AniDavid/AutoLangSwitcher/releases/download/v1.6.0/AutoLangSwitcher-1.6.0.dmg">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Download the source</a></li>
-      <li>Unzip it, and open <strong>Terminal</strong> in its <code>macOS</code> folder: type <code>cd</code> and a space,
-        drag the folder into the Terminal window, and press Return.</li>
-      <li>Run:
-        <div class="cmd"><code>./build.sh</code><button type="button" class="copy">Copy</button></div>
-        If it says the Swift compiler is missing, run this, accept the download, and run <code>./build.sh</code> again:
-        <div class="cmd"><code>xcode-select --install</code><button type="button" class="copy">Copy</button></div></li>
-      <li>The app starts, and a keyboard icon appears in the menu bar. On a new install it also
-        starts when you log in; to turn that off, click the icon, choose <strong>Settings…</strong>, and untick
-        <strong>Start at Login</strong> on the <strong>General</strong> tab.</li>
+          Download the app</a><span class="version">Apple Silicon and Intel</span></li>
+      <li>Open <strong>AutoLangSwitcher-1.6.0.dmg</strong> and drag <strong>AutoLangSwitcher</strong> onto the
+        <strong>Applications</strong> folder.</li>
+      <li>Open AutoLangSwitcher from Applications. The app isn't signed yet, so macOS may block it the first time: close the
+        message, go to System Settings &rarr; Privacy &amp; Security, scroll down and click <strong>Open Anyway</strong>.</li>
+      <li>A keyboard icon appears in the menu bar. On a new install it also starts when you log in; to turn that off, click
+        the icon, choose <strong>Settings…</strong>, and untick <strong>Start at Login</strong> on the <strong>General</strong> tab.</li>
     </ol>
-    <p class="note">Needs macOS 11 or later. The Mac version hasn't been tested on a real Mac yet: if something doesn't work,
-      please <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">report it</a>.</p>
+    <p class="or">Or build it from source: <a href="https://github.com/AniDavid/AutoLangSwitcher/archive/refs/heads/main.zip">download
+      the source</a>, unzip it, open Terminal in its <code>macOS</code> folder and run:</p>
+    <div class="cmd"><code>./build.sh</code><button type="button" class="copy">Copy</button></div>
+    <p class="note">Needs macOS 11 or later. The Mac version has had little testing, and the per-website feature none on a real
+      Mac yet: if something doesn't work, please <a href="https://github.com/AniDavid/AutoLangSwitcher/issues">report it</a>.</p>
   </section>
 
   <section class="history" id="history" hidden aria-labelledby="history-title">

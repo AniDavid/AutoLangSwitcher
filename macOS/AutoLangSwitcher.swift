@@ -152,6 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var askedForAccess = false
     var paused = false
     var capsOn = false
+    var capsBadgeOn = true               // General tab: the orange A at the text cursor (CapsBadge.swift)
+    var capsBadge: NSPanel?
+    var capsBadgeTimer: Timer?
+    var capsBadgeSeen: String?           // app and how its text cursor was found, logged when it changes
     let normalIcon = MenuBarIcon.make()
     let capsIcon = MenuBarIcon.make(caps: true)
     var logLines: [String] = []
@@ -196,11 +200,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Only one copy at a time
-        if let id = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 {
-            NSApp.terminate(nil)
-            return
+        // Only one copy at a time: the one just opened wins, so opening a new version (say from the DMG) replaces an
+        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar.
+        if let id = Bundle.main.bundleIdentifier {
+            let me = NSRunningApplication.current.processIdentifier
+            NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                .filter { $0.processIdentifier != me }.forEach { $0.terminate() }
         }
         // An older Keyboard Memory would fight over the input source; close it.
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.legacyBundleID).forEach { $0.terminate() }
@@ -210,11 +215,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ?? UserDefaults(suiteName: Self.legacyBundleID)?.dictionary(forKey: defaultsKey) as? [String: String]
         map = savedMap ?? [:]
         migrateLaunchAgent()
+        pointLaunchAgentHere()
         startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
         smart.load()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
+        capsBadgeOn = UserDefaults.standard.object(forKey: Self.capsBadgeKey) as? Bool ?? true
         log("started, \(map.count) app(s) loaded")
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -391,6 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         capsOn = on
         button.image = on ? capsIcon : normalIcon
         button.toolTip = on ? "CAPS LOCK ON - AutoLangSwitcher" : "AutoLangSwitcher"
+        updateCapsBadge()
     }
 
     func setupMenu() {
@@ -507,6 +515,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if fm.fileExists(atPath: launchAgentURL(Self.agentLabel).path) { try? fm.removeItem(at: legacy) }
     }
 
+    // Start at Login opens the copy in use, so an older copy somewhere else (an earlier build.sh one in ~/Applications)
+    // doesn't come back at the next login.
+    func pointLaunchAgentHere() {
+        guard Self.isInstalled(Bundle.main.bundlePath),
+              let agent = NSDictionary(contentsOf: launchAgentURL(Self.agentLabel)),
+              let args = agent["ProgramArguments"] as? [String], args.first != Bundle.main.executablePath else { return }
+        writeLaunchAgent()
+        log("Start at Login now opens \(Bundle.main.bundlePath) (was \(args.first ?? "?"))")
+    }
+
     // A new install starts at login unless the user turns that off. Done once, so unticking the box sticks, and an
     // app that was already in use keeps the choice its user made.
     func startAtLoginByDefault(newInstall: Bool) {
@@ -573,6 +591,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         tabs.addTabViewItem(tabItem("Words", wordsTab()))
         tabs.addTabViewItem(tabItem("Saved list", savedListTab()))
         tabs.addTabViewItem(tabItem("Log", logTab()))
+        tabs.addTabViewItem(tabItem("What's new", whatsNewTab()))
         tabs.addTabViewItem(tabItem("Help", helpTab()))
         tabs.delegate = self   // set after adding, so building the tabs doesn't trigger a refresh
 
@@ -846,7 +865,10 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
                              target: self, action: #selector(sitesBoxClicked(_:)))
         sites.state = sitesOn ? .on : .off
         sitesBox = sites
-        let stack = NSStackView(views: [pause, login, sites, smartOn, smartGroup])
+        let caps = NSButton(checkboxWithTitle: "Show an orange A next to the text cursor while Caps Lock is on",
+                            target: self, action: #selector(capsBadgeBoxClicked(_:)))
+        caps.state = capsBadgeOn ? .on : .off
+        let stack = NSStackView(views: [pause, login, caps, sites, smartOn, smartGroup])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -1044,12 +1066,19 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     // MARK: Help tab
 
     func helpTab() -> NSView {
+        richTab(Self.helpPage(fixKey: SmartSwitch.fixKeys[smart.fixKey].name))
+    }
+
+    func whatsNewTab() -> NSView {
+        richTab(Self.richPage(Self.whatsNewHTML))
+    }
+
+    func richTab(_ content: NSAttributedString?) -> NSView {
         let (scroll, text) = makeTextView()
         text.drawsBackground = true
         text.backgroundColor = .white   // the page has its own colors, also in dark mode
         text.textContainerInset = NSSize(width: 8, height: 8)
-        let key = SmartSwitch.fixKeys[smart.fixKey].name
-        if let help = Self.helpPage(fixKey: key) { text.textStorage?.setAttributedString(help) }
+        if let content = content { text.textStorage?.setAttributedString(content) }
         return page(scroll, [])
     }
 
@@ -1062,6 +1091,11 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
                 ? "<p><img src='help-\(name).png'></p>" : ""
             html = html.replacingOccurrences(of: "{IMG:\(name)}", with: img)
         }
+        return richPage(html)
+    }
+
+    // Simple HTML as rich text, with plain paragraphs for list items (else each bullet shows twice).
+    static func richPage(_ html: String) -> NSAttributedString? {
         guard let data = html.data(using: .utf8),
               let page = NSMutableAttributedString(html: data, baseURL: Bundle.main.resourceURL ?? URL(fileURLWithPath: "/"),
                                                    documentAttributes: nil) else { return nil }
@@ -1108,16 +1142,18 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("help-\(name).png"))
         }
-        // The Help tab itself, to check how the page looks (not used in the page).
         guard let help = Self.helpPage(fixKey: "Control+Option+Z") else { print("the Help page could not be read"); exit(2) }
         var pictures = 0
         help.enumerateAttribute(.attachment, in: NSRange(location: 0, length: help.length)) { v, _, _ in if v != nil { pictures += 1 } }
         print("Help page: \(help.length) characters, \(pictures) picture(s)")
-        tabs.selectTabViewItem(withIdentifier: "Help")
-        view.layoutSubtreeIfNeeded()
-        if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("check-help.png"))
+        // The Help and What's new tabs themselves, to check how the pages look (not used in the page).
+        for (tab, file) in [("Help", "check-help.png"), ("What's new", "check-whatsnew.png")] {
+            tabs.selectTabViewItem(withIdentifier: tab)
+            view.layoutSubtreeIfNeeded()
+            if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(file))
+            }
         }
     }
 
@@ -1166,11 +1202,12 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li><b>Sites:</b> the same for websites in a browser: their input sources, and <b>Start in</b> and <b>Locked to</b> rules.
         To set one up for a website you haven't used yet, type it next to <b>Add</b> (for example <code>web.whatsapp.com</code>).
         {IMG:sites}</li>
-        <li><b>General:</b> pause it, start it when you log in, websites in browsers, and Smart Keyboard Auto Switch.</li>
+        <li><b>General:</b> pause it, start it when you log in, the Caps Lock badge, websites in browsers, and Smart Keyboard Auto Switch.</li>
         <li><b>Smart switch off:</b> the apps where Smart Keyboard Auto Switch stays off, by bundle id (<code>com.jetbrains.*</code> matches a family).</li>
         <li><b>Saved list:</b> the remembered list, as stored in the app's preferences.</li>
         <li><b>Log:</b> what it has been doing: <span class='blue'>blue</span> switches you made, <span class='green'>green</span> switches it made,
         <span class='purple'>purple</span> smart switch, <span class='gray'>gray</span> focus changes, <span class='red'>red</span> problems.</li>
+        <li><b>What's new:</b> the changes in this version, and the earlier ones.</li>
         </ul>
 
         <h2>Language rules: lock, or start in a language</h2>
@@ -1275,7 +1312,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li>An app keeps getting the wrong input source? Open the Log tab right after it happens, click <b>Copy all</b>, and paste it into
         <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>an issue on GitHub</a>.</li>
         <li><b>Pause</b> it from the menu bar to switch input sources by hand for a while.</li>
-        <li>While Caps Lock is on, the menu bar keyboard turns orange and shows a capital <b>A</b>.</li>
+        <li>While Caps Lock is on, the menu bar keyboard turns orange and shows a capital <b>A</b>, and a small orange <b>A</b> appears under the text cursor. Finding the text cursor needs the Accessibility permission; without it, or in apps that don't say where their text cursor is, a bigger one shows at the bottom middle of the window instead. To hide it, untick <b>Show an orange A next to the text cursor</b> on the <b>General</b> tab.</li>
         </ul>
         </body></html>
         """
@@ -1298,7 +1335,7 @@ struct Main {
 extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest()) }
+        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--screenshots" {
             AppDelegate().takeScreenshots(to: args[2])
