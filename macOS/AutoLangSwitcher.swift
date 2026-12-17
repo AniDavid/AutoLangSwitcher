@@ -1130,16 +1130,18 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("help-\(name).png"))
         }
-        // The Help tab itself, to check how the page looks (not used in the page).
         guard let help = Self.helpPage(fixKey: "Control+Option+Z") else { print("the Help page could not be read"); exit(2) }
         var pictures = 0
         help.enumerateAttribute(.attachment, in: NSRange(location: 0, length: help.length)) { v, _, _ in if v != nil { pictures += 1 } }
         print("Help page: \(help.length) characters, \(pictures) picture(s)")
-        tabs.selectTabViewItem(withIdentifier: "Help")
-        view.layoutSubtreeIfNeeded()
-        if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("check-help.png"))
+        // The Help and What's new tabs themselves, to check how the pages look (not used in the page).
+        for (tab, file) in [("Help", "check-help.png"), ("What's new", "check-whatsnew.png")] {
+            tabs.selectTabViewItem(withIdentifier: tab)
+            view.layoutSubtreeIfNeeded()
+            if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(file))
+            }
         }
     }
 
