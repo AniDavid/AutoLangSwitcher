@@ -134,6 +134,7 @@
       <li>Works with any keyboard language</li>
       <li>Fixes words typed on the wrong keyboard</li>
       <li>Free and open source</li>
+      <li id="downloads" hidden></li>
     </ul>
   </header>
 
@@ -225,6 +226,12 @@
       list = list.filter(function (r) { return !r.draft && !r.prerelease; });
       if (!list.length) return;
       document.getElementById("version").textContent = "Version " + list[0].tag_name.replace(/^v/, "");
+      // Every download of every release file (Windows installer and Mac app), updates and winget installs included.
+      var total = 0;
+      list.forEach(function (r) { r.assets.forEach(function (a) { total += a.download_count; }); });
+      var dl = document.getElementById("downloads");
+      dl.textContent = total.toLocaleString("en-US") + " downloads";
+      dl.hidden = false;
       var box = document.getElementById("releases");
       list.forEach(function (r, i) {
         var d = document.createElement("details");
