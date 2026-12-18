@@ -40,6 +40,10 @@
   .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 44px; padding: 0; list-style: none; }
   .tags li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px;
     font-size: 0.9rem; color: var(--muted); }
+  .tags .star { padding: 0; }
+  .tags .star a { display: block; padding: 4px 14px; color: inherit; text-decoration: none; border-radius: 999px; }
+  .tags .star a:hover, .tags .star a:focus-visible { color: var(--text); background: rgba(227, 179, 65, 0.15); }
+  .tags .star span[aria-hidden] { color: #d4a017; }
 
   .pick { text-align: center; font-weight: 600; margin: 0 0 14px; }
   .os { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
@@ -135,6 +139,7 @@
       <li>Fixes words typed on the wrong keyboard</li>
       <li>Free and open source</li>
       <li id="downloads" hidden></li>
+      <li class="star"><a href="https://github.com/AniDavid/AutoLangSwitcher" target="_blank" rel="noopener"><span aria-hidden="true">&#9733;</span> Star on GitHub<span id="stars"></span></a></li>
     </ul>
   </header>
 
@@ -216,6 +221,14 @@
       }).catch(function () {});
     });
   });
+  // The star count next to the Star button; the button works without it.
+  fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (repo) {
+      if (repo && typeof repo.stargazers_count === "number")
+        document.getElementById("stars").textContent = " \u00b7 " + repo.stargazers_count.toLocaleString("en-US");
+    })
+    .catch(function () {});
   // The releases from GitHub, with their notes as HTML (GitHub sanitizes it): the version next to the download
   // button, and the Version history. The page works without them.
   fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases?per_page=100",
