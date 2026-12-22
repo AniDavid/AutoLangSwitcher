@@ -6,6 +6,8 @@
     <TargetFrameworks>net48;net10.0-windows</TargetFrameworks>
     <AssemblyName>AutoLangSwitcher</AssemblyName>
     <RootNamespace>AutoLangSwitcher</RootNamespace>
+    <!-- Same drawing as MakeIcon; Windows shows it on the taskbar button and the Start menu shortcut. -->
+    <ApplicationIcon>AutoLangSwitcher.ico</ApplicationIcon>
     <!-- build.bat uses the C# 5 compiler that ships with Windows; keep VS on the same language. -->
     <LangVersion>5</LangVersion>
     <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>

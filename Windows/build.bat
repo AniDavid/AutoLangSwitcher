@@ -10,7 +10,7 @@ if not exist "%CSC%" (
     exit /b 1
 )
 
-"%CSC%" /nologo /target:winexe /optimize+ /out:AutoLangSwitcher.exe ^
+"%CSC%" /nologo /target:winexe /optimize+ /out:AutoLangSwitcher.exe /win32icon:AutoLangSwitcher.ico ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     /lib:"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\WPF" /lib:"%WINDIR%\Microsoft.NET\Framework\v4.0.30319\WPF" ^
     /r:UIAutomationClient.dll /r:UIAutomationTypes.dll ^
