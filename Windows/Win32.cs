@@ -228,6 +228,34 @@ static partial class Win32
         SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
     }
 
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+    // Ctrl and a key (Ctrl+C, Ctrl+V), with the modifiers still held let go first (Ctrl+Shift+C would be another command).
+    public static void CtrlKey(ushort vk)
+    {
+        List<INPUT> inputs = new List<INPUT>();
+        foreach (ushort m in new ushort[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C })
+            if (IsDown(m)) inputs.Add(Key(m, (char)MapVirtualKey(m, 0), KEYEVENTF_KEYUP));
+        inputs.Add(Key(0xA2, (char)MapVirtualKey(0xA2, 0), 0));
+        inputs.Add(Key(vk, (char)MapVirtualKey(vk, 0), 0));
+        inputs.Add(Key(vk, (char)MapVirtualKey(vk, 0), KEYEVENTF_KEYUP));
+        inputs.Add(Key(0xA2, (char)MapVirtualKey(0xA2, 0), KEYEVENTF_KEYUP));
+        SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    // The fix key again, for the program, when it had nothing to fix. Ctrl+Shift+Z is sent whole, as the user may
+    // have let go of Ctrl and Shift by now.
+    public static void Tap(uint vk, bool ctrlShift)
+    {
+        List<INPUT> inputs = new List<INPUT>();
+        ushort[] mods = ctrlShift ? new ushort[] { 0xA2, 0xA0 } : new ushort[0];
+        foreach (ushort m in mods) inputs.Add(Key(m, (char)MapVirtualKey(m, 0), 0));
+        inputs.Add(Key((ushort)vk, (char)MapVirtualKey(vk, 0), 0));
+        inputs.Add(Key((ushort)vk, (char)MapVirtualKey(vk, 0), KEYEVENTF_KEYUP));
+        foreach (ushort m in mods) inputs.Add(Key(m, (char)MapVirtualKey(m, 0), KEYEVENTF_KEYUP));
+        SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+
     static INPUT Key(ushort vk, char scan, uint flags)
     {
         INPUT input = new INPUT();
