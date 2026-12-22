@@ -775,6 +775,10 @@ final class SmartSwitch {
         }
         check(typedOn("akuo", en, he) == shalom, "keys a-k-u-o on the Hebrew layout give shalom")
         selectionSelfTest(en, he, check)
+        // "Hello" typed on the Hebrew keyboard, Shift on the first key: caught whatever Shift gives there.
+        let hello = typedOn("Hello", en, he)
+        print("      'Hello' typed on the Hebrew keyboard gives: \(hello ?? "nothing")")
+        check(isWrongLanguage(hello ?? "", he.lang, "Hello", en.lang), "'Hello' typed on the Hebrew keyboard is detected as English")
         check(isWrongLanguage("akuo", en.lang, shalom, he.lang), "'akuo' is detected as Hebrew typed on English")
         check(isWrongLanguage(typedOn("i", en, he) ?? "", he.lang, "i", en.lang), "'i' typed on the Hebrew keyboard is caught")
         for w in ["hello", "api", "london", "json", "cmd"] {
