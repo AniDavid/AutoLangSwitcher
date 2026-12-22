@@ -36,6 +36,15 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>CFBundleVersion</key>          <string>19</string>
     <key>LSMinimumSystemVersion</key>   <string>11.0</string>
     <key>LSUIElement</key>              <true/>
+    <!-- "Fix Keyboard Language" in the Services menu of selected text (SelectionFix.swift) -->
+    <key>NSServices</key>
+    <array><dict>
+        <key>NSMenuItem</key>    <dict><key>default</key><string>Fix Keyboard Language</string></dict>
+        <key>NSMessage</key>     <string>fixKeyboardLanguage</string>
+        <key>NSPortName</key>    <string>AutoLangSwitcher</string>
+        <key>NSSendTypes</key>   <array><string>NSStringPboardType</string></array>
+        <key>NSReturnTypes</key> <array><string>NSStringPboardType</string></array>
+    </dict></array>
 </dict>
 </plist>
 EOF

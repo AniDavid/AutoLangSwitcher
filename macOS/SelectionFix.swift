@@ -1,0 +1,143 @@
+import Cocoa
+import Carbon
+
+// The fix key with text selected (and nothing just typed): the selection is changed to the other keyboard
+// language, as if its keys had been typed there. The text is read with Command-C and put back with Command-V; the
+// clipboard's own content is restored afterwards. Nothing selected: the key goes on to the app as usual.
+// The same conversion is the "Fix Keyboard Language" item of the Services menu (right-click on selected text).
+extension SmartSwitch {
+    func fixSelection(pid: pid_t, code: UInt16, flags: CGEventFlags) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else {
+            Self.post(code, flags)
+            return
+        }
+        let board = NSPasteboard.general
+        let saved = Self.saveClipboard(board)
+        let count = board.changeCount
+        Self.post(UInt16(kVK_ANSI_C), .maskCommand)
+        let start = Date()
+        func poll() {
+            let text = board.changeCount != count ? board.string(forType: .string) : nil
+            if text == nil && Date().timeIntervalSince(start) < 0.5 {   // the app hasn't copied yet
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { poll() }
+                return
+            }
+            let current = self.layouts.first { $0.id == InputSources.currentID() }
+            guard let t = text, !t.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  let result = Self.convertSelection(t, self.layouts, current: current) else {
+                Self.restoreClipboard(board, saved)
+                if text?.isEmpty ?? true { Self.post(code, flags) }   // nothing selected
+                else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, nothing in the selected text to change") }
+                return
+            }
+            board.clearContents()
+            board.setString(result.text, forType: .string)
+            Self.post(UInt16(kVK_ANSI_V), .maskCommand)
+            InputSources.select(result.to.id)   // carry on typing in the language the text is in now
+            self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, selected text (\(t.count) characters) " +
+                         "changed to \(InputSources.name(result.to.id))")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Self.restoreClipboard(board, saved) }   // after the app has pasted
+        }
+        poll()
+    }
+
+    // One key press with these modifiers, tagged so the event tap lets it through.
+    static func post(_ code: UInt16, _ flags: CGEventFlags) {
+        let src = CGEventSource(stateID: .privateState)
+        src?.userData = marker
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: down) else { continue }
+            e.flags = flags
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    // A copy of every item and type on the clipboard (text, pictures, files...).
+    static func saveClipboard(_ board: NSPasteboard) -> [NSPasteboardItem] {
+        var copies: [NSPasteboardItem] = []
+        for item in board.pasteboardItems ?? [] {
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            copies.append(copy)
+        }
+        return copies
+    }
+
+    static func restoreClipboard(_ board: NSPasteboard, _ items: [NSPasteboardItem]) {
+        board.clearContents()
+        if !items.isEmpty { board.writeObjects(items) }
+    }
+
+    // Every character a layout types, with the key that types it (fewest modifiers first).
+    static func keyMap(_ layout: KeyLayout) -> [Character: KeyStroke] {
+        var map: [Character: KeyStroke] = [:]
+        for (shift, option) in [(false, false), (true, false), (false, true), (true, true)] {
+            for code in UInt16(0)..<UInt16(128) {
+                let k = KeyStroke(code: code, shift: shift, option: option, caps: false)
+                if let c = char(k, layout), map[c] == nil { map[c] = k }
+            }
+        }
+        return map
+    }
+
+    // The text as it comes out when its keys are typed on another layout: from the layout that types most of its
+    // letters (the current one on a tie), to the one giving the most real words. Nil if nothing changes.
+    static func convertSelection(_ text: String, _ layouts: [KeyLayout], current: KeyLayout?) -> (text: String, to: KeyLayout)? {
+        let maps = layouts.map { keyMap($0) }
+        var from: Int?
+        var most = 0
+        for (i, l) in layouts.enumerated() {
+            let n = text.filter { $0.isLetter && maps[i][$0] != nil }.count
+            if n > most || (n == most && n > 0 && l.id == current?.id) {
+                most = n
+                from = i
+            }
+        }
+        guard let f = from else { return nil }
+        var best: (text: String, to: KeyLayout, words: Int)?
+        for l in layouts where twoLetter(l.lang) != twoLetter(layouts[f].lang) {
+            var out = ""
+            for ch in text {
+                if ch.isWhitespace { out.append(ch); continue }   // line breaks and tabs stay
+                if let k = maps[f][ch], let c = char(k, l) { out.append(c) } else { out.append(ch) }
+            }
+            var words = 0
+            for w in out.split(whereSeparator: { $0.isWhitespace }) {
+                if isWord(l.lang, w.trimmingCharacters(in: CharacterSet(charactersIn: wordEnders))) == true { words += 1 }
+            }
+            if best == nil || words > best!.words { best = (out, l, words) }
+        }
+        guard let b = best, b.text != text else { return nil }
+        return (b.text, b.to)
+    }
+
+    static func selectionSelfTest(_ en: KeyLayout, _ he: KeyLayout, _ check: (Bool, String) -> Void) {
+        let shalom = "\u{05E9}\u{05DC}\u{05D5}\u{05DD}"
+        let both = [en, he]
+        let s = convertSelection("akuo", both, current: en)
+        check(s?.text == shalom && s?.to.id == he.id, "selected 'akuo' becomes shalom")
+        let meant = convertSelection("hello world", both, current: en)?.text ?? ""
+        check(convertSelection(meant, both, current: he)?.text == "hello world",
+              "selected English typed on the Hebrew keyboard becomes English again")
+        check(convertSelection("akuo\n\takuo", both, current: he)?.text == shalom + "\n\t" + shalom,
+              "line breaks and tabs are kept, and the layout is found from the letters")
+        check(convertSelection("123 !?", both, current: en) == nil, "a selection without letters is left alone")
+    }
+}
+
+// The Services menu item (Info.plist NSServices, see build.sh): macOS hands over the selected text and puts the
+// answer in its place. Works without Smart Keyboard Auto Switch and without the Accessibility permission.
+extension AppDelegate {
+    @objc func fixKeyboardLanguage(_ pboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        let layouts = SmartSwitch.keyboardLayouts()
+        let current = layouts.first { $0.id == InputSources.currentID() }
+        guard let text = pboard.string(forType: .string),
+              let result = SmartSwitch.convertSelection(text, layouts, current: current) else { return }
+        pboard.clearContents()
+        pboard.setString(result.text, forType: .string)
+        _ = InputSources.select(result.to.id)
+        log("Services menu: selected text (\(text.count) characters) changed to \(InputSources.name(result.to.id))")
+    }
+}

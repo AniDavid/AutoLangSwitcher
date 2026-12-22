@@ -369,6 +369,13 @@ partial class AutoLangSwitcherContext
                 ui.Post(delegate { ForceFix(w, ender, fgNow); }, null);
                 return true;
             }
+            // Nothing typed just now (selecting with the mouse, Shift+arrows or Ctrl+A clears that): change the
+            // selected text, if any (SelectionFix.cs). The key is held back, and sent on when nothing is selected.
+            if (smartOn && !paused)
+            {
+                ui.Post(delegate { FixSelection(fgNow); }, null);
+                return true;
+            }
         }
         if (IsModifier(vk)) return false;
         keyCount++;
@@ -944,6 +951,12 @@ partial class AutoLangSwitcherContext
         Stroke azertyA = KeysOf("a", en)[0];
         azertyA.Sc = KeysOf("q", en)[0].Sc;
         check(CharOf(azertyA, he) == '/', "keys are converted by position, so AZERTY and other layouts work");
+        SelectionSelfTest(check, en, he);
+        // Shift on the Hebrew keyboard types English capitals: "Hello" typed there comes out as H + Hebrew letters.
+        string hello = TextOf(KeysOf("Hello", en), he);
+        check(hello != null && hello[0] == 'H' && hello.Substring(1) == TextOf(KeysOf("ello", en), he),
+            "'Hello' typed on the Hebrew keyboard gives an English H and Hebrew letters");
+        check(IsWrongLanguage(hello, LangOf(he), "Hello", LangOf(en)), "that is detected as English typed on Hebrew");
         check(IsWrongLanguage("akuo", LangOf(en), shalom, LangOf(he)), "'akuo' is detected as Hebrew typed on English");
         check(IsWrongLanguage(TextOf(KeysOf("i", en), he), LangOf(he), "i", LangOf(en)), "'i' typed on the Hebrew keyboard is caught");
         foreach (string w in new string[] { "hello", "api", "london", "json", "cmd" })

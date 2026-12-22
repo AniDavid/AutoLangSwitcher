@@ -738,12 +738,13 @@ so a chat message is sent already fixed. <kbd>Shift</kbd>+<kbd>Enter</kbd> (a ne
 </ul>
 <p>Either way the keyboard switches to that language, and it is remembered for the program.</p>
 
-<p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another on the General tab) does three things:</p>
+<p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another on the General tab) does four things:</p>
 <ul>
 <li>Fixes a suggested word.</li>
 <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list on the <b>Words</b> tab.</li>
 <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant the Hebrew <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
 your other keyboard language. Press it again to put it back.</li>
+<li>With text selected, changes the whole selection to your other keyboard language: a sentence or a paragraph you typed before noticing. Select it, press the fix key, and it is replaced (the keyboard language switches too). Your clipboard is kept. Nothing selected: the key works as usual in that program.</li>
 </ul>
 
 <p><b>Good to know</b></p>

@@ -254,6 +254,12 @@ final class SmartSwitch {
                 DispatchQueue.main.async { self.forceFix(t.word, ender: t.ender, pid: t.pid) }
                 return true
             }
+            // Nothing typed just now (a click, Shift+arrows or Command-A clears that): change the selected text,
+            // if any (SelectionFix.swift). The key is held back, and sent on when nothing is selected.
+            if on, !app.paused, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
+                DispatchQueue.main.async { self.fixSelection(pid: pid, code: code, flags: flags) }
+                return true
+            }
         }
         keyCount += 1
         if Int(code) == kVK_Space, fixText != nil, fixOpenEnd, !fixIsUndo, !app.paused,
@@ -768,6 +774,13 @@ final class SmartSwitch {
             keys(text, from).flatMap { self.text($0, to) }
         }
         check(typedOn("akuo", en, he) == shalom, "keys a-k-u-o on the Hebrew layout give shalom")
+        selectionSelfTest(en, he, check)
+        // "Hello" typed on the Hebrew keyboard, Shift on the first key: caught whatever Shift gives there.
+        if let hello = typedOn("Hello", en, he) {
+            check(isWrongLanguage(hello, he.lang, "Hello", en.lang), "'Hello' typed on the Hebrew keyboard (\(hello)) is detected as English")
+        } else {
+            print("skip  'Hello' on the Hebrew keyboard: Shift+H types nothing on this Hebrew layout, so there is no such word to fix")
+        }
         check(isWrongLanguage("akuo", en.lang, shalom, he.lang), "'akuo' is detected as Hebrew typed on English")
         check(isWrongLanguage(typedOn("i", en, he) ?? "", he.lang, "i", en.lang), "'i' typed on the Hebrew keyboard is caught")
         for w in ["hello", "api", "london", "json", "cmd"] {

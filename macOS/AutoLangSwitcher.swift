@@ -218,6 +218,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pointLaunchAgentHere()
         startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
+        NSApp.servicesProvider = self   // Fix Keyboard Language in the Services menu (SelectionFix.swift)
+        NSUpdateDynamicServices()
         smart.load()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
@@ -1271,12 +1273,13 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         so a chat message is sent already fixed. (When only suggesting, words ended with Return aren't checked: the message would already be sent.)</li>
         </ul>
         <p>Either way it also switches the input source.</p>
-        <p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another in General) does three things:</p>
+        <p><b>The fix key</b> (<kbd>{FIXKEY}</kbd>, you can choose another in General) does four things:</p>
         <ul>
         <li>Fixes a suggested word.</li>
         <li>Right after a fix you didn't want, puts the word back. That word then goes on the <b>Never change these words</b> list on the <b>Words</b> tab.</li>
         <li>Right after a word that looks right but isn't, like <code>tbh</code> when you meant the Hebrew <span class='he'>&#x5D0;&#x5E0;&#x5D9;</span>, changes it to
         your other keyboard language. Press it again to put it back.</li>
+        <li>With text selected, changes the whole selection to your other keyboard language: a sentence or a paragraph you typed before noticing. Select it, press the fix key, and it is replaced (the keyboard language switches too). Your clipboard is kept. Nothing selected: the key works as usual in that app. The same is in the right-click menu of selected text: <b>Services &gt; Fix Keyboard Language</b> (it works even with Smart Keyboard Auto Switch off).</li>
         </ul>
         <p><b>Good to know</b></p>
         <ul>
