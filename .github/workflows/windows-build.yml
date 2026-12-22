@@ -17,7 +17,7 @@ jobs:
         working-directory: Windows
         shell: cmd
         run: |
-          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /out:AutoLangSwitcher.exe ^
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /out:AutoLangSwitcher.exe /win32icon:AutoLangSwitcher.ico ^
             /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
             /lib:"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\WPF" /r:UIAutomationClient.dll /r:UIAutomationTypes.dll ^
             /resource:Help\help-apps.png,help-apps.png /resource:Help\help-general.png,help-general.png ^
