@@ -15,9 +15,24 @@ partial class AutoLangSwitcherContext
         try
         {
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
-                return k == null;
+                return k == null || OnlyInstallerValues(k.GetValueNames());
         }
         catch { return false; }
+    }
+
+    // The MSI writes the Start menu shortcut's value there before the app first runs; it isn't a setting.
+    static bool OnlyInstallerValues(string[] names)
+    {
+        foreach (string n in names) if (n != "StartMenuShortcut") return false;
+        return true;
+    }
+
+    static void WelcomeSelfTest(Action<bool, string> check)
+    {
+        check(OnlyInstallerValues(new string[0]) && OnlyInstallerValues(new string[] { "StartMenuShortcut" }),
+            "welcome: a new install (only the installer's value) is a first start");
+        check(!OnlyInstallerValues(new string[] { "StartMenuShortcut", "CheckForUpdates" }),
+            "welcome: saved settings mean it is not");
     }
 
     // fresh: a new install, so Start with Windows is suggested; otherwise (--welcome) it shows the current settings.
@@ -117,7 +132,8 @@ partial class AutoLangSwitcherContext
         }
         else
         {
-            // Closed without OK: keep the defaults, but don't ask again.
+            // Closed without OK: keep the defaults (a new install starts with Windows), but don't ask again.
+            if (fresh && !Startup.IsEnabled) SetStartup(true);
             SetAutoUpdateCheck(autoUpdateCheck);
             Log("welcome: closed, defaults kept");
         }
