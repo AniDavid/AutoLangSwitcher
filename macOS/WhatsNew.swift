@@ -12,15 +12,25 @@ extension AppDelegate {
         li { margin: 2px 0; }
         </style></head><body>
 
-        <h1>What's new in 1.6.1</h1>
+        <h1>What's new in 1.6.2</h1>
+        <ul>
+        <li><b>Fix selected text:</b> select text typed in the wrong input source (a sentence or a whole paragraph) and press the fix
+        key: it is changed to your other input source, which is selected too. Your clipboard is kept. With nothing selected, the key works
+        as usual in that app. Needs Smart Keyboard Auto Switch on.</li>
+        <li>The same in the right-click menu of selected text: <b>Services &gt; Fix Keyboard Language</b>. It works even with Smart Keyboard
+        Auto Switch off.</li>
+        </ul>
+
+        <h1>Version history</h1>
+
+        <h2>1.6.1 <span class='date'>December 17, 2026</span></h2>
         <ul>
         <li><b>Caps Lock badge:</b> while Caps Lock is on, an orange <b>A</b> appears under the text cursor (a bigger one at the bottom of
         the window in apps that don't say where their text cursor is). Finding the text cursor needs the Accessibility permission.
         Turn it off on the <b>General</b> tab.</li>
         <li><b>What's new</b> tab.</li>
+        <li>Opening the app replaces an older copy that is still running, and Start at Login follows the copy in use.</li>
         </ul>
-
-        <h1>Version history</h1>
 
         <h2>1.6.0 <span class='date'>December 16, 2026</span></h2>
         <ul>

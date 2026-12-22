@@ -14,8 +14,19 @@ ul { margin: 6px 0; padding-left: 22px; }
 li { margin: 3px 0; }
 </style></head><body>
 
-<h1>What's new in 1.6.0</h1>
+<h1>What's new in 1.6.2</h1>
 <div class='latest'><ul>
+<li><b>Fix selected text:</b> select text typed on the wrong keyboard (a sentence or a whole paragraph) and press the fix key: it is
+changed to your other keyboard language, and the keyboard switches too. Your clipboard is kept. With nothing selected, the key works as
+usual in that program. Needs Smart Keyboard Auto Switch on.</li>
+<li>The <b>Welcome</b> window now shows after installing with the installer or winget (before, only some installs saw it), with
+<b>Start with Windows</b> ticked. Closing it without OK also starts AutoLangSwitcher with Windows.</li>
+</ul></div>
+
+<h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.6.0 <span class='date'>December 16, 2026</span></h2>
+<ul>
 <li><b>Websites in browsers:</b> in Edge, Chrome, Firefox, Brave, Opera and Vivaldi the language is remembered per website, not for
 the whole browser. Gmail can be in your own language and GitHub in English, and switching tabs switches the keyboard.</li>
 <li><b>Sites</b> tab: your websites and their languages, with <b>Start in</b> and <b>Locked to</b> rules like programs. Type a website
@@ -24,9 +35,7 @@ next to <b>Add</b> to set it up before visiting it.</li>
 <b>Apps</b> tab).</li>
 <li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them.</li>
 <li>Turn it off on the <b>General</b> tab: <b>Remember the language per website in browsers</b>. See <b>Websites in browsers</b> in Help.</li>
-</ul></div>
-
-<h1 style='margin-top:26px'>Version history</h1>
+</ul>
 
 <h2>1.5.0 <span class='date'>December 14, 2026</span></h2>
 <ul>
