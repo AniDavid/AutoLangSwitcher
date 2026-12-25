@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 // Pictures of the Settings tabs for the Help tab, and the code that shows them.
@@ -126,6 +128,31 @@ partial class AutoLangSwitcherContext
             using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
             b.Save(file, ImageFormat.Png);
         }
+    }
+
+    // The Help page for the download site: the same text and pictures, with a link back, a list of the sections, and
+    // a size that suits a browser or a phone.
+    public static void SaveHelpPage(string file)
+    {
+        string html = WithHelpImages(HelpHtml.Replace("{FIXKEY}", FixKeys[0].Name)).Replace("\r\n", "\n");
+        StringBuilder contents = new StringBuilder("<ul class='contents'>\n");
+        html = Regex.Replace(html, "<h2>(.*?)</h2>", delegate(Match m)
+        {
+            string id = Regex.Replace(m.Groups[1].Value.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+            contents.Append("<li><a href='#" + id + "'>" + m.Groups[1].Value + "</a></li>\n");
+            return "<h2 id='" + id + "'>" + m.Groups[1].Value + "</h2>";
+        });
+        html = html.Replace("<html>", "<html lang='en'>")
+            .Replace("<style>", "<meta name='viewport' content='width=device-width, initial-scale=1'>\n<title>AutoLangSwitcher Help</title>\n<script src='lang.js'></script>\n<style>")
+            .Replace("</style>", "body { font-size: 16px; line-height: 1.6; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; overflow-wrap: break-word; }\n" +
+                "kbd, code { font-size: 0.9em; }\n.contents { columns: 2; }\n[dir=rtl] ul, [dir=rtl] ol { padding: 0 22px 0 0; }\n" +
+                "[dir=rtl] .note, [dir=rtl] .warn { border-left: 0; border-right: 3px solid #1a5fb4; }\n" +
+                "@media (max-width: 560px) { .contents { columns: 1; } td { display: block; } td.k { width: auto; border: 0; padding-bottom: 0; } code { white-space: normal; } }\n</style>")
+            .Replace("<h1>AutoLangSwitcher</h1>", "<p><a href='./'>&larr; Download page</a></p>\n<h1>AutoLangSwitcher Help</h1>\n" +
+                "<p class='note'>This is the <b>Help</b> tab of the Windows app. The Mac app has its own, in its menu bar menu.</p>\n" +
+                "<p><a href='help-mac.html'>Help for the Mac app</a></p>")
+            .Replace("<h2 id='how-to-use-it'>", contents + "</ul>\n\n<h2 id='how-to-use-it'>");
+        File.WriteAllText(file, html + "\n", new UTF8Encoding(false));
     }
 
     // Replaces {IMG:name} in the Help page with the picture embedded in the exe, or with nothing if it isn't there.

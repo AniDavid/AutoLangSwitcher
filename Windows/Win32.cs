@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32;
 
 // Win32 declarations and the small helpers built directly on them.
 static partial class Win32
@@ -140,6 +141,7 @@ static partial class Win32
 
     public const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
     public const uint LLKHF_INJECTED = 0x10;
+    public static readonly IntPtr Marker = (IntPtr)0x414C53;   // tags the keys this program sends
     const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 2, KEYEVENTF_UNICODE = 4;
     const int GWL_STYLE = -16, ES_PASSWORD = 0x20;
 
@@ -193,7 +195,7 @@ static partial class Win32
         return n == 1 ? sb[0] : '\0';
     }
 
-    // Classic password boxes only; password fields inside browsers can't be detected this way.
+    // Classic password boxes only. The others (web pages, newer programs): IsPasswordFocused in Browsers.cs.
     public static bool IsPasswordBox(IntPtr hwnd)
     {
         IntPtr focus = FocusOf(hwnd);
@@ -263,6 +265,7 @@ static partial class Win32
         input.u.ki.wVk = vk;
         input.u.ki.wScan = scan;
         input.u.ki.dwFlags = flags;
+        input.u.ki.dwExtraInfo = Marker;
         return input;
     }
 
@@ -328,5 +331,25 @@ static partial class Win32
         int lang = (int)(hkl.ToInt64() & 0xFFFF);
         try { return CultureInfo.GetCultureInfo(lang).DisplayName; }
         catch { return "0x" + lang.ToString("X4"); }
+    }
+
+    // The keyboard's own name ("US", "United States-International"), from the registry; its number if it has none.
+    public static string KeyboardName(IntPtr hkl)
+    {
+        int id = (int)((hkl.ToInt64() >> 16) & 0xFFFF);
+        try
+        {
+            using (RegistryKey all = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts"))
+            {
+                // F0xx: a variant, listed under its "Layout Id". Otherwise the id is the entry's name.
+                string found = id.ToString("x8");
+                if ((id & 0xF000) == 0xF000)
+                    foreach (string name in all.GetSubKeyNames())
+                        using (RegistryKey k = all.OpenSubKey(name))
+                            if (string.Equals(k.GetValue("Layout Id") as string, (id & 0xFFF).ToString("x4"), StringComparison.OrdinalIgnoreCase)) found = name;
+                using (RegistryKey k = all.OpenSubKey(found)) return (string)k.GetValue("Layout Text") ?? id.ToString("X4");
+            }
+        }
+        catch { return id.ToString("X4"); }
     }
 }

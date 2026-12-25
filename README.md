@@ -28,7 +28,7 @@ It remembers by program, not by window. In a web browser on Windows (Edge, Chrom
 
 ![The Apps tab: each program with its language, Start in and Locked to dropdowns, and a Smart switch tick box](Windows/Help/help-apps.png)
 
-The **Help** tab in the Settings window (or **Help** in the tray menu) is a full user manual with pictures.
+The **Help** tab in the Settings window (or **Help** in the tray menu) is a full user manual with pictures. It is also online, in six languages: [Windows](https://anidavid.github.io/AutoLangSwitcher/help.html), [Mac](https://anidavid.github.io/AutoLangSwitcher/help-mac.html).
 
 ---
 
@@ -45,7 +45,7 @@ The **Help** tab in the Settings window (or **Help** in the tray menu) is a full
 
 **Or use the installer:** download [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi) from the [latest release](https://github.com/AniDavid/AutoLangSwitcher/releases/latest) and run it. It installs to `C:\Program Files\AutoLangSwitcher`, adds a Start menu shortcut and starts the app, which shows the Welcome window on a new install. Uninstall it from **Settings → Apps**; this also turns off **Start with Windows**. Your remembered programs in `%APPDATA%` are kept. The installer isn't digitally signed, so Windows shows a SmartScreen warning: click **More info → Run anyway**.
 
-Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .NET Framework 4.8 version (nothing to install) and a .NET 10 version (needs the .NET 10 Desktop Runtime). `AutoLangSwitcher.exe --selftest` runs the built-in checks (GitHub runs them on every push, for Windows and macOS), `--screenshots <folder>` retakes the Help pictures with example programs, and `--welcome` shows the first-start Welcome window again (with your current settings).
+Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .NET Framework 4.8 version (nothing to install) and a .NET 10 version (needs the .NET 10 Desktop Runtime). `AutoLangSwitcher.exe --selftest` runs the built-in checks (GitHub runs them on every push, for Windows and macOS), `--screenshots <folder>` retakes the Help pictures with example programs, `--help-page docs\help.html` writes the [Help page](https://anidavid.github.io/AutoLangSwitcher/help.html) of the download site (run it after changing the Help text or pictures, and update its translations in `docs/lang`: a changed text shows in English until then), and `--welcome` shows the first-start Welcome window again (with your current settings).
 
 **Tray menu** (right-click the icon)
 
@@ -53,8 +53,9 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 |---|---|
 | **Settings...** | Opens the Settings window (double-clicking the icon does the same). |
 | **Help** | Opens the Settings window on the **Help** tab: a user manual with pictures. |
-| **Pause** | Temporarily stops switching languages. |
-| **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
+| **Pause** | Temporarily stops switching languages (and the app keys). |
+| **App keys** | The F keys you set to open apps. Click one to open its app, or **Change...** to choose apps. |
+| **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the tray icon gets a red dot and the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
 
@@ -68,10 +69,13 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, the Caps Lock badge at the text cursor, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
 | **Smart switch off** | The programs where Smart Keyboard Auto Switch stays off, one exe name per line. Code editors and terminals are on it to start with. |
 | **Words** | **My words**: slang, names and other real words the dictionary doesn't know, in any of your languages (one list, each word in its own letters), so they are left alone and fixed when typed on the wrong keyboard. Below it, **Never change these words**: words to leave exactly as typed. |
+| **App keys** | The app each of F1 to F12 opens when you hold it. |
 | **Settings file** | The saved list, exactly as stored on disk. |
-| **Log** | What AutoLangSwitcher has been doing. Useful if something doesn't work: **Copy all** and paste it into an issue. |
+| **Log** | What AutoLangSwitcher has been doing. Useful if something doesn't work: **Copy all** (website names are left out) and paste it into an issue. |
 | **What's new** | What changed in this version, and the history of earlier versions. |
 | **Help** | A short user manual and how AutoLangSwitcher works. |
+
+**App keys** (Windows and macOS, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 
@@ -90,7 +94,7 @@ Typed "ghbdtn" when you meant "привет", or "akuo" when you meant "שלום
 - Noticed only after a whole sentence or paragraph? Select it and press the fix key: the selection is changed to your other keyboard language, and the keyboard switches too. Your clipboard is kept. With nothing selected, the key does what it normally does in that program. On macOS the same is in the right-click menu of selected text: **Services → Fix Keyboard Language**, which works even with Smart Keyboard Auto Switch off.
 - It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Xcode, Windows Terminal, PowerShell, Terminal, iTerm and others), where keys can be commands and auto-complete changes the text. You can edit that list on the **Smart switch off** tab, or untick **Smart switch** on the **Apps** tab.
 - Typed "hELLO" because Caps Lock was on by mistake? It's fixed to "Hello" (or suggested) and Caps Lock is turned off. (Windows only: on a Mac, Shift with Caps Lock still types capitals.)
-- To work, it has to read your typing. The letters of the current word stay in memory only until you finish it: nothing is logged or sent, and the only things saved are the never-change list and My words. While the feature is off, AutoLangSwitcher doesn't read your typing at all.
+- To work, it has to read your typing. The letters of the last few words stay in memory only while you type: nothing is logged or sent, and the only things saved are the never-change list and My words. While the feature is off, AutoLangSwitcher doesn't read your typing at all.
 - Some antivirus programs are suspicious of any app that reads typing. If yours complains, turn the feature off.
 - **On macOS** the fix key is **Control+Option+Z** by default (Macs have no Pause/Break key; you can choose Control+Option+X, Control+Option+F or F13), the suggestion appears next to the menu bar icon, and macOS asks you to allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**. After rebuilding the app, macOS may ask again: remove the old entry and allow the new one.
 
@@ -113,7 +117,7 @@ Requires macOS 11 (Big Sur) or later.
 
 **Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
 
-**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), **Smart Keyboard Auto Switch** (described in the Windows section) and the **App keys** need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
 
 **Or build it from source**
 
@@ -131,13 +135,15 @@ Requires macOS 11 (Big Sur) or later.
 |---|---|
 | **Settings…** | Opens the Settings window. |
 | **Help** | Opens the Settings window on the **Help** tab. |
-| **Pause** | Temporarily stops switching. |
+| **Pause** | Temporarily stops switching (and the app keys). |
+| **App keys** | The F keys you set to open apps. Click one to open its app, or **Change…** to choose apps. |
+| **Check for Updates…** | Asks GitHub for the latest version. If there's a newer one, the menu bar icon gets a red dot and the item changes to **Download Version X…**. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Quit AutoLangSwitcher** | Closes it. |
 
 While **Caps Lock** is on, the menu bar keyboard turns orange and shows a capital **A**.
 
-The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
+The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **App keys** (the app each of F1 to F12 opens when you hold it; hold fn too if your F keys change the brightness and volume), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
 
 **Tip:** Turn off macOS's own **"Automatically switch to a document's input source"** setting so the two don't fight. It's in System Settings → Keyboard → Text Input → Input Sources → Edit.
 

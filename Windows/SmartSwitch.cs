@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -24,7 +25,7 @@ partial class AutoLangSwitcherContext
     const int No = 0, Ambiguous = 1, Clear = 2;   // is a word typed in the wrong language?
 
     struct Stroke { public uint Vk, Sc; public bool Shift, AltGr, Caps; }
-    struct TypedWord { public Stroke[] Keys; public IntPtr Layout; }
+    struct TypedWord { public Stroke[] Keys; public IntPtr Layout; public Task<bool> Secret; }   // Secret: see InPasswordField
 
     // Keys the user can pick to apply (or undo) a fix. Only swallowed while a fix is waiting.
     class FixKey
@@ -66,6 +67,7 @@ partial class AutoLangSwitcherContext
     IntPtr keyHook = IntPtr.Zero, mouseHook = IntPtr.Zero;
     SynchronizationContext ui;
     List<Stroke> word = new List<Stroke>();
+    Task<bool> secret;   // is `word` typed into a password field?
     // The words before it, separated by single spaces with nothing else typed in between ("a run").
     List<TypedWord> history = new List<TypedWord>();
     IntPtr wordHwnd = IntPtr.Zero;
@@ -108,20 +110,25 @@ partial class AutoLangSwitcherContext
         catch { }
         try
         {
-            if (File.Exists(KeepFile)) SetKeepWords(File.ReadAllText(KeepFile, Encoding.UTF8), false);
+            SetKeepWords(SavedFile.Read(KeepFile) ?? "", false);
         }
         catch (Exception ex) { Log("could not read the never-change list: " + ex.Message); }
         try
         {
-            if (File.Exists(MyWordsFile)) SetMyWords(File.ReadAllText(MyWordsFile, Encoding.UTF8), false);
+            SetMyWords(SavedFile.Read(MyWordsFile) ?? "", false);
         }
         catch (Exception ex) { Log("could not read My words: " + ex.Message); }
         try
         {
-            if (File.Exists(OffFile)) SetOffApps(File.ReadAllText(OffFile, Encoding.UTF8), false);
+            string off = SavedFile.Read(OffFile);
+            if (off != null) SetOffApps(off, false);
             else foreach (string exe in DefaultOffApps) offApps.Add(exe);
         }
-        catch (Exception ex) { Log("could not read the list of programs where smart switch is off: " + ex.Message); }
+        catch (Exception ex)
+        {
+            Log("could not read the list of programs where smart switch is off: " + ex.Message);
+            foreach (string exe in DefaultOffApps) offApps.Add(exe);
+        }
         tray.BalloonTipClicked += delegate { ApplyFix(); };
         if (smartOn) StartSmart();
     }
@@ -166,19 +173,30 @@ partial class AutoLangSwitcherContext
         if (!save) return;
         try
         {
-            Directory.CreateDirectory(DataDir);
-            File.WriteAllText(MyWordsFile, WordsText(myWords) + "\r\n", new UTF8Encoding(false));
+            SavedFile.Write(MyWordsFile, WordsText(myWords) + "\r\n");
         }
         catch (Exception ex) { Log("could not save My words: " + ex.Message); }
     }
 
-    // Replaces the list with the words in `text` (separated by spaces, commas or new lines).
+    // Replaces the list with the words in `text` (separated by spaces or new lines).
     void SetKeepWords(string text, bool save)
     {
         keepWords.Clear();
-        foreach (string w in text.Split(new char[] { ' ', ',', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
-            keepWords.Add(w);
+        keepWords.UnionWith(KeepWordsOf(text));
         if (save) SaveKeepWords();
+    }
+
+    // Commas are part of a word: words are listed as typed, and the comma key is a letter on the Hebrew keyboard. Only at
+    // the end they are dropped (see IsKept).
+    static List<string> KeepWordsOf(string text)
+    {
+        List<string> words = new List<string>();
+        foreach (string w in text.Split(new char[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string bare = w.TrimEnd(WordEnders.ToCharArray());
+            if (bare != "") words.Add(bare);
+        }
+        return words;
     }
 
     // The programs where smart switch is off, one exe name per line.
@@ -192,10 +210,21 @@ partial class AutoLangSwitcherContext
     void SetOffApps(string text, bool save)
     {
         offApps.Clear();
-        foreach (string a in text.Split(new char[] { ' ', ',', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
-            offApps.Add(a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a : a + ".exe");
+        offApps.UnionWith(OffAppsOf(text));
         offHwnd = IntPtr.Zero;   // work it out again
         if (save) SaveOffApps();
+    }
+
+    // One per line (or separated by commas). A name can have spaces: "My Editor.exe".
+    static List<string> OffAppsOf(string text)
+    {
+        List<string> apps = new List<string>();
+        foreach (string line in text.Split(',', '\r', '\n', '\t'))
+        {
+            string a = line.Trim();
+            if (a != "") apps.Add(a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a : a + ".exe");
+        }
+        return apps;
     }
 
     // Turns smart switch off (or back on) in these programs, as picked on the Apps tab.
@@ -211,8 +240,7 @@ partial class AutoLangSwitcherContext
     {
         try
         {
-            Directory.CreateDirectory(DataDir);
-            File.WriteAllText(OffFile, OffAppsText() + "\r\n", new UTF8Encoding(false));
+            SavedFile.Write(OffFile, OffAppsText() + "\r\n");
         }
         catch (Exception ex) { Log("could not save the list of programs where smart switch is off: " + ex.Message); }
     }
@@ -264,8 +292,7 @@ partial class AutoLangSwitcherContext
     {
         try
         {
-            Directory.CreateDirectory(DataDir);
-            File.WriteAllText(KeepFile, KeepWordsText() + "\r\n", new UTF8Encoding(false));
+            SavedFile.Write(KeepFile, KeepWordsText() + "\r\n");
         }
         catch (Exception ex) { Log("could not save the never-change list: " + ex.Message); }
     }
@@ -281,6 +308,8 @@ partial class AutoLangSwitcherContext
         Log(keyHook != IntPtr.Zero ? "smart switch on" :
             "smart switch FAILED to start (error " + Marshal.GetLastWin32Error() + ")");
         SpellersReady();   // load the dictionaries soon: a word ended with Enter is checked inside the hook
+        // The hook set last is asked first, and app keys must be: they may hold back a key this one would count as typed.
+        if (appKeyHook != IntPtr.Zero) { StopAppKeys(); HookAppKeys(); }
     }
 
     void StopSmart()
@@ -305,7 +334,14 @@ partial class AutoLangSwitcherContext
             if (nCode >= 0 && (msg == 0x100 || msg == 0x104))   // WM_KEYDOWN, WM_SYSKEYDOWN
             {
                 Win32.KBDLLHOOKSTRUCT k = (Win32.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Win32.KBDLLHOOKSTRUCT));
-                if ((k.flags & Win32.LLKHF_INJECTED) == 0 && OnKey(k.vkCode, k.scanCode)) return (IntPtr)1;
+                if ((k.flags & Win32.LLKHF_INJECTED) == 0) { if (OnKey(k.vkCode, k.scanCode)) return (IntPtr)1; }
+                else if (k.dwExtraInfo != Win32.Marker && !IsModifier(k.vkCode))
+                {
+                    // Typed by another program (a text expander, a macro): the word no longer matches the screen.
+                    keyCount++;
+                    fixText = null;
+                    EndRun();
+                }
             }
         }
         catch { /* never let a hook callback crash the app */ }
@@ -342,6 +378,24 @@ partial class AutoLangSwitcherContext
         return Win32.CallNextHookEx(mouseHook, nCode, wParam, lParam);
     }
 
+    // Is the typing going into a password field? Newer programs and web pages only say so through UI Automation, which can be
+    // slow, so it is asked on another thread as the first word starts. Until the answer is in, the word is left alone.
+    static Task<bool> InPasswordField(IntPtr hwnd)
+    {
+        return Task.Run(() => Win32.IsPasswordBox(hwnd) || Win32.IsPasswordFocused());
+    }
+
+    static bool IsSafe(Task<bool> secret)
+    {
+        return secret != null && secret.Status == TaskStatus.RanToCompletion && !secret.Result;
+    }
+
+    // Runs `then` on this thread once it is known.
+    void WhenKnown(Task<bool> secret, Action then)
+    {
+        secret.ContinueWith(t => ui.Post(delegate { then(); }, null));
+    }
+
     bool IsFixKey(uint vk)
     {
         FixKey k = FixKeys[fixKey];
@@ -355,6 +409,7 @@ partial class AutoLangSwitcherContext
         if (IsOffIn(Win32.GetForegroundWindow())) return false;
         if (IsFixKey(vk))
         {
+            if (fixText != null && (Elapsed(fixUntil) || Win32.GetForegroundWindow() != fixHwnd)) fixText = null;   // too late for it
             if (fixText != null)
             {
                 ui.Post(delegate { ApplyFix(); }, null);
@@ -366,14 +421,15 @@ partial class AutoLangSwitcherContext
             {
                 TypedWord w = word.Count > 0 ? TakeWord(fgNow) : lastWord;
                 string ender = word.Count > 0 ? "" : lastEnder;
-                ui.Post(delegate { ForceFix(w, ender, fgNow); }, null);
+                WhenKnown(w.Secret, delegate { ForceFix(w, ender, fgNow); });
                 return true;
             }
             // Nothing typed just now (selecting with the mouse, Shift+arrows or Ctrl+A clears that): change the
             // selected text, if any (SelectionFix.cs). The key is held back, and sent on when nothing is selected.
             if (smartOn && !paused)
             {
-                ui.Post(delegate { FixSelection(fgNow); }, null);
+                Task<bool> field = InPasswordField(fgNow);
+                WhenKnown(field, delegate { FixSelection(fgNow, IsSafe(field)); });
                 return true;
             }
         }
@@ -411,6 +467,7 @@ partial class AutoLangSwitcherContext
             savedHistory = h;
             savedHwnd = wordHwnd;
             wordHwnd = fg;
+            secret = back ? InPasswordField(fg) : null;
         }
         if (vk == VK_BACK)
         {
@@ -454,6 +511,7 @@ partial class AutoLangSwitcherContext
             if (char.IsLetter(CharOf(s, hkl))) { letter = true; break; }
         if (letter)
         {
+            if (secret == null || (word.Count == 0 && history.Count == 0)) secret = InPasswordField(fg);
             word.Add(s);
             return false;
         }
@@ -478,7 +536,7 @@ partial class AutoLangSwitcherContext
         hasLastWord = true;
         TypedWord[] before = history.ToArray();
         int count = keyCount;
-        ui.Post(delegate { CheckWord(w, before, fg, count, ender, 0); }, null);
+        WhenKnown(w.Secret, delegate { CheckWord(w, before, fg, count, ender, 0); });
         word.Clear();
         // Punctuation ends the run too, also when its key went into the word as a letter ("akuo,").
         char last = CharOf(w.Keys[w.Keys.Length - 1], w.Layout);
@@ -496,6 +554,7 @@ partial class AutoLangSwitcherContext
         TypedWord w = new TypedWord();
         w.Keys = word.ToArray();
         w.Layout = Win32.LayoutOf(fg);
+        w.Secret = secret;
         return w;
     }
 
@@ -517,7 +576,7 @@ partial class AutoLangSwitcherContext
     // Returns true if it fixed the words right away.
     bool CheckWord(TypedWord current, TypedWord[] before, IntPtr hwnd, int count, string ender, ushort thenKey)
     {
-        if (!smartOn || count != keyCount || Win32.GetForegroundWindow() != hwnd || Win32.IsPasswordBox(hwnd)) return false;
+        if (!smartOn || count != keyCount || Win32.GetForegroundWindow() != hwnd || !IsSafe(current.Secret)) return false;
         IntPtr layout = current.Layout;
         string lang = LangOf(layout);
         string cur = TextOf(current.Keys, layout);
@@ -597,6 +656,7 @@ partial class AutoLangSwitcherContext
             shorter.Keys = new Stroke[k.Length - 1];
             Array.Copy(k, shorter.Keys, k.Length - 1);
             shorter.Layout = layout;
+            shorter.Secret = current.Secret;
             return CheckWord(shorter, before, hwnd, count, lastChar + ender, thenKey);
         }
         return false;
@@ -618,6 +678,7 @@ partial class AutoLangSwitcherContext
         fixOpenEnd = ender.Length == 1 && ender != " " && thenKey == 0;
         fixUntil = Environment.TickCount + 10000;
         if (smartAuto || force) return ApplyFix(thenKey);
+        updateBalloon = false;   // a click on this one makes the fix, not the update
         tray.ShowBalloonTip(10000, Title, suggestion, ToolTipIcon.Info);
         return false;
     }
@@ -651,8 +712,7 @@ partial class AutoLangSwitcherContext
         }
         if (fixIsUndo)
         {
-            foreach (string w in text.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                keepWords.Add(w.Trim(WordEnders.ToCharArray()));
+            keepWords.UnionWith(KeepWordsOf(text));
             SaveKeepWords();
             Log("smart switch " + curExe + ": fix undone, those words are on the never-change list now");
             return true;
@@ -674,7 +734,7 @@ partial class AutoLangSwitcherContext
     // looked right (a real word in both). With more than two languages, one where it is a real word wins.
     void ForceFix(TypedWord w, string ender, IntPtr hwnd)
     {
-        if (!smartOn || Win32.GetForegroundWindow() != hwnd || Win32.IsPasswordBox(hwnd)) return;
+        if (!smartOn || Win32.GetForegroundWindow() != hwnd || !IsSafe(w.Secret)) return;
         Stroke[] keys = w.Keys;
         char last = CharOf(keys[keys.Length - 1], w.Layout);
         if (keys.Length > 1 && last != '\0' && WordEnders.IndexOf(last) >= 0)
@@ -938,6 +998,15 @@ partial class AutoLangSwitcherContext
         RuleSelfTest(check);
         Browsers.SelfTest(check);
         WelcomeSelfTest(check);
+        AppKeysSelfTest(check);
+        SavedFile.SelfTest(check);
+        Startup.SelfTest(check);
+        List<string> off = OffAppsOf("My Editor.exe\r\n  vim \r\na.exe, b\r\n\r\n"), keep = KeepWordsOf(",usv akt,\r\nabc, d;e\r\n,\r\n");
+        check(string.Join("|", off.ToArray()) == "My Editor.exe|vim.exe|a.exe|b.exe", "smart switch off list: names with spaces stay whole");
+        check(string.Join("|", keep.ToArray()) == ",usv|akt|abc|d;e", "never-change list: words with the comma key stay whole");
+        foreach (IntPtr hkl in Win32.Layouts())
+            foreach (IntPtr other in Win32.Layouts())
+                if (hkl != other) check(LayoutLabel(hkl) != LayoutLabel(other), "keyboards have their own names: " + LayoutLabel(hkl) + ", " + LayoutLabel(other));
 
         IntPtr en = FindLayout("en"), he = FindLayout("he");
         if (en == IntPtr.Zero || he == IntPtr.Zero)

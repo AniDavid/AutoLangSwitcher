@@ -12,7 +12,19 @@ extension AppDelegate {
         li { margin: 2px 0; }
         </style></head><body>
 
-        <h1>What's new in 1.6.2</h1>
+        <h1>What's new in 1.6.3</h1>
+        <ul>
+        <li><b>App keys:</b> hold one of F1 to F12 (with fn, if your F keys change the brightness and volume) for half a second to open an
+        app, or bring it to the front if it is already open. A quick press works as usual. Choose the apps on the new <b>App keys</b> tab;
+        <b>App keys</b> in the menu bar menu lists them. Needs the Accessibility permission.</li>
+        <li><b>Check for Updates…</b> in the menu bar menu, and once a day by itself (turn it off on the <b>General</b> tab). When a newer
+        version is available, the menu bar icon gets a red dot until you update.</li>
+        <li>Bug fixes.</li>
+        </ul>
+
+        <h1>Version history</h1>
+
+        <h2>1.6.2 <span class='date'>December 22, 2026</span></h2>
         <ul>
         <li><b>Fix selected text:</b> select text typed in the wrong input source (a sentence or a whole paragraph) and press the fix
         key: it is changed to your other input source, which is selected too. Your clipboard is kept. With nothing selected, the key works
@@ -20,8 +32,6 @@ extension AppDelegate {
         <li>The same in the right-click menu of selected text: <b>Services &gt; Fix Keyboard Language</b>. It works even with Smart Keyboard
         Auto Switch off.</li>
         </ul>
-
-        <h1>Version history</h1>
 
         <h2>1.6.1 <span class='date'>December 17, 2026</span></h2>
         <ul>

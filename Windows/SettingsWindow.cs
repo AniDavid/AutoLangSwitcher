@@ -15,11 +15,13 @@ partial class AutoLangSwitcherContext
     TabControl settingsTabs;
 
     // Tray menu > Help: the Settings window, on the Help tab.
-    void ShowHelp()
+    void ShowHelp() { ShowSettingsTab("Help"); }
+
+    void ShowSettingsTab(string name)
     {
         ShowSettings();
         foreach (TabPage page in settingsTabs.TabPages)
-            if (page.Text == "Help") settingsTabs.SelectedTab = page;
+            if (page.Text == name) settingsTabs.SelectedTab = page;
     }
 
     // Apps tab: the menu for the selected programs (right-click, double-click, or the menu key).
@@ -34,7 +36,7 @@ partial class AutoLangSwitcherContext
             foreach (IntPtr hkl in Win32.Layouts())
             {
                 IntPtr choice = hkl;
-                ToolStripMenuItem item = new ToolStripMenuItem(Win32.LayoutName(hkl), null, delegate { SetRule(exes, lockRule, choice); done(); });
+                ToolStripMenuItem item = new ToolStripMenuItem(LayoutLabel(hkl), null, delegate { SetRule(exes, lockRule, choice); done(); });
                 item.Checked = now == hkl;
                 sub.DropDownItems.Add(item);
             }
@@ -554,7 +556,7 @@ partial class AutoLangSwitcherContext
         Button refreshLog = MakeButton("Refresh");
         refreshLog.Click += delegate { fillLog(); };
         Button copyLog = MakeButton("Copy all");
-        copyLog.Click += delegate { if (logBox.TextLength > 0) Clipboard.SetText(logBox.Text); };
+        copyLog.Click += delegate { if (logBox.TextLength > 0) Clipboard.SetText(Browsers.HideSites(logBox.Text)); };
         Button clearLog = MakeButton("Clear");
         clearLog.Click += delegate { logLines.Clear(); fillLog(); };
         Label legend = new Label();
@@ -569,13 +571,16 @@ partial class AutoLangSwitcherContext
         TabPage newTab = MakeTab("What's new", MakePage(WhatsNewHtml), null);
 
         TabPage wordsTab = MakeTab("Words", wordLists, null);
-        tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, fileTab, logTab, newTab, helpTab });
+        Action fillKeys;
+        TabPage keysTab = MakeAppKeysTab(form, out fillKeys);
+        tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, keysTab, fileTab, logTab, newTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
         tabs.SelectedIndexChanged += delegate
         {
             if (tabs.SelectedTab == appsTab) fillApps();
             else if (tabs.SelectedTab == sitesTab) fillSites();
             else if (tabs.SelectedTab == offTab) offBox.Text = OffAppsText();
+            else if (tabs.SelectedTab == keysTab) fillKeys();
             else if (tabs.SelectedTab == fileTab) fillFile();
             else if (tabs.SelectedTab == logTab) fillLog();
         };
@@ -643,8 +648,9 @@ see <b>Websites in browsers</b> below.</div>
 
 <h2>The tray menu</h2>
 {IMG:tray}
-<p>Right-click the keyboard icon in the tray (next to the clock): <b>Settings...</b> opens this window (double-clicking the icon does too),
-<b>Help</b> opens it on this page, <b>Pause</b> stops switching for a while, and <b>Check for updates...</b> looks for a newer version.</p>
+<p>Right-click the keyboard icon in the tray (next to the clock): <b>Settings...</b> opens the Settings window (double-clicking the icon does too),
+<b>Help</b> opens it on the <b>Help</b> tab, <b>Pause</b> stops switching for a while, <b>App keys</b> lists the keys
+you set to open apps (click one to open its app), and <b>Check for updates...</b> looks for a newer version.</p>
 
 <h2>The tabs</h2>
 {IMG:apps}
@@ -661,6 +667,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 <table>
 <tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
+<tr><td class='k'>App keys</td><td>The app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
 <tr><td class='k'>Log</td><td>What it has been doing:
 <span class='blue'>blue</span> switches you made, <span class='green'>green</span> switches it made,
@@ -721,7 +728,7 @@ their languages and rules greyed out on the <b>Sites</b> tab; delete them there 
 <li><b>Privacy:</b> the list of websites is kept only on this PC, with the program languages, and is never sent anywhere.</li>
 <li><b>Private windows</b> (InPrivate, Incognito, Private Browsing): nothing is remembered from them. Websites you already have
 still get their language, but a new website gets the browser's language and isn't added to the <b>Sites</b> tab, and switches you
-make there aren't saved.</li>
+make there aren't saved. A private window is recognized by the words the browser shows, in the most common languages.</li>
 <li>In Opera and Vivaldi the address bar doesn't get the browser's language; websites work as above.</li>
 </ul>
 
@@ -762,9 +769,24 @@ where keys can be commands and auto-complete changes the text. Change that on th
 </ul>
 {IMG:off}
 {IMG:words}
-<div class='note'><b>Privacy:</b> to do this it has to read your typing. The letters of the current word stay in memory only until you finish it:
+<div class='note'><b>Privacy:</b> to do this it has to read your typing. The letters of the last few words stay in memory only while you type:
 nothing is logged or sent, and only the never-change list and My words are saved. Password boxes are skipped where Windows can tell they are
-password boxes. While the feature is off, your typing isn't read at all.</div>
+password boxes. While the feature is off, your typing isn't read at all (with <b>App keys</b> set, only which key is pressed is looked at,
+to notice a held <kbd>F</kbd> key).</div>
+
+<h2>App keys</h2>
+<p class='lead'>Optional: no key is set until you choose one on the App keys tab.</p>
+<p>Hold one of <kbd>F1</kbd> to <kbd>F12</kbd> for half a second to open an app. If it is already open, it comes to the front.
+Choose the apps on the <b>App keys</b> tab; click a box and type any part of the name (on either keyboard language), or pick from the list. Empty the box to clear the key. <b>App keys</b> in the tray menu shows the keys you set.</p>
+<ul>
+<li>A <b>quick press</b> works as usual: <kbd>F5</kbd> still refreshes. When you hold the key, only the app opens.</li>
+<li>On a key you set, the quick press reaches the program when you let go of the key, and holding it no longer repeats it.</li>
+<li>Keys you didn't set, and combinations like <kbd>Alt</kbd>+<kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>F5</kbd>, are never touched.</li>
+<li>On many laptops the top row changes the volume and brightness. There, hold <kbd>Fn</kbd> too, or turn on Fn Lock
+(often <kbd>Fn</kbd>+<kbd>Esc</kbd>).</li>
+<li><b>Pause</b> in the tray menu pauses the app keys too. To turn them off for good, untick <b>Open apps by holding F1 to F12</b> on the
+<b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
+</ul>
 
 <h2>How it works</h2>
 <ol>
@@ -777,16 +799,18 @@ password boxes. While the feature is off, your typing isn't read at all.</div>
 
 <h2>Administrator rights</h2>
 <p>AutoLangSwitcher runs as administrator so it can also switch programs that run as administrator. Without admin rights, those programs
-keep their language: use <b>Restart as administrator</b> on the General tab.</p>
+keep their language: use <b>Restart as administrator</b> on the General tab. A copy that isn't in Program Files (built with build.bat)
+starts with Windows without admin rights.</p>
 
 <h2>Tips</h2>
 <ul>
 <li>A program keeps getting the wrong language? Open the Log tab right after it happens, click <b>Copy all</b>, and paste it into
-<a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>an issue on GitHub</a>.</li>
+<a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>an issue on GitHub</a>. The copy leaves out the names of websites.</li>
 <li><b>Pause</b> it from the tray menu to switch languages by hand for a while.</li>
 <li>While Caps Lock is on, the tray keyboard turns orange and shows a capital <b>A</b>, and a small orange <b>A</b> appears under the text cursor. In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window instead. To hide that one, untick <b>Show an orange A next to the text cursor</b> on the <b>General</b> tab.</li>
 <li><b>Check for updates...</b> in the tray menu asks GitHub for the latest version. It also checks once a day by itself, unless you untick
-that on the General tab. Only the version number is fetched; nothing is sent. When there is a newer version, the item becomes
+that on the General tab. Only the version number is fetched; nothing is sent. When there is a newer version, the tray icon gets a
+<b>red dot</b> until you update, and the item becomes
 <b>Install version...</b>: it upgrades with winget and starts AutoLangSwitcher again (a copy built with build.bat opens the download page instead).</li>
 </ul>
 </body></html>";
@@ -806,7 +830,7 @@ that on the General tab. Only the version number is fetched; nothing is sent. Wh
         {
             if (e.Url.Scheme != "http" && e.Url.Scheme != "https") return;
             e.Cancel = true;
-            try { Process.Start(e.Url.ToString()); }
+            try { Process.Start(new ProcessStartInfo(e.Url.ToString()) { UseShellExecute = true }); }
             catch (Exception ex) { Log("could not open " + e.Url + ": " + ex.Message); }
         };
         return page;

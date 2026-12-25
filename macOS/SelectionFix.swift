@@ -12,9 +12,12 @@ extension SmartSwitch {
             return
         }
         let board = NSPasteboard.general
-        let saved = Self.saveClipboard(board)
+        guard let saved = Self.saveClipboard(board) else {
+            app.log("smart switch \(app.currentApp ?? "?"): the clipboard could not be read, selected text left alone")
+            return
+        }
         let count = board.changeCount
-        Self.post(UInt16(kVK_ANSI_C), .maskCommand)
+        Self.post(commandKey("c", kVK_ANSI_C), .maskCommand)
         let start = Date()
         func poll() {
             let text = board.changeCount != count ? board.string(forType: .string) : nil
@@ -25,20 +28,31 @@ extension SmartSwitch {
             let current = self.layouts.first { $0.id == InputSources.currentID() }
             guard let t = text, !t.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                   let result = Self.convertSelection(t, self.layouts, current: current) else {
-                Self.restoreClipboard(board, saved)
+                if board.changeCount != count { Self.restoreClipboard(board, saved) }
                 if text?.isEmpty ?? true { Self.post(code, flags) }   // nothing selected
                 else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, nothing in the selected text to change") }
                 return
             }
             board.clearContents()
             board.setString(result.text, forType: .string)
-            Self.post(UInt16(kVK_ANSI_V), .maskCommand)
+            let ours = board.changeCount
+            Self.post(self.commandKey("v", kVK_ANSI_V), .maskCommand)
             InputSources.select(result.to.id)   // carry on typing in the language the text is in now
             self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, selected text (\(t.count) characters) " +
                          "changed to \(InputSources.name(result.to.id))")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Self.restoreClipboard(board, saved) }   // after the app has pasted
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {   // after the app has pasted
+                if board.changeCount == ours { Self.restoreClipboard(board, saved) }   // else something newer was copied
+            }
         }
         poll()
+    }
+
+    // The key that means this letter with Command: where the current layout has it (Dvorak's C is QWERTY's I). Layouts
+    // without Latin letters, and "Dvorak - QWERTY Command", use the QWERTY place.
+    func commandKey(_ letter: Character, _ qwerty: Int) -> UInt16 {
+        guard let current = layouts.first(where: { $0.id == InputSources.currentID() }), !current.id.uppercased().contains("QWERTYCMD"),
+              let key = Self.keyMap(current)[letter], !key.shift, !key.option else { return UInt16(qwerty) }
+        return key.code
     }
 
     // One key press with these modifiers, tagged so the event tap lets it through.
@@ -52,10 +66,11 @@ extension SmartSwitch {
         }
     }
 
-    // A copy of every item and type on the clipboard (text, pictures, files...).
-    static func saveClipboard(_ board: NSPasteboard) -> [NSPasteboardItem] {
+    // A copy of every item and type on the clipboard (text, pictures, files...). Nil if it can't be read.
+    static func saveClipboard(_ board: NSPasteboard) -> [NSPasteboardItem]? {
+        guard let items = board.pasteboardItems else { return nil }
         var copies: [NSPasteboardItem] = []
-        for item in board.pasteboardItems ?? [] {
+        for item in items {
             let copy = NSPasteboardItem()
             for type in item.types {
                 if let data = item.data(forType: type) { copy.setData(data, forType: type) }
@@ -89,7 +104,7 @@ extension SmartSwitch {
         var from: Int?
         var most = 0
         for (i, l) in layouts.enumerated() {
-            let n = text.filter { $0.isLetter && maps[i][$0] != nil }.count
+            let n = text.prefix(1000).filter { $0.isLetter && maps[i][$0] != nil }.count
             if n > most || (n == most && n > 0 && l.id == current?.id) {
                 most = n
                 from = i
@@ -104,7 +119,7 @@ extension SmartSwitch {
                 if let k = maps[f][ch], let c = char(k, l) { out.append(c) } else { out.append(ch) }
             }
             var words = 0
-            for w in out.split(whereSeparator: { $0.isWhitespace }) {
+            for w in out.split(whereSeparator: { $0.isWhitespace }).prefix(50) {   // the first words tell the language; a long text would take seconds
                 if isWord(l.lang, w.trimmingCharacters(in: CharacterSet(charactersIn: wordEnders))) == true { words += 1 }
             }
             if best == nil || words > best!.words { best = (out, l, words) }

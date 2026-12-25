@@ -115,13 +115,19 @@ partial class AutoLangSwitcherContext
 
     const string NoRule = "None";   // the Start in and Locked to dropdowns: no rule
 
-    // "English (United States)" -> "English", unless another installed keyboard is also English.
+    // "English (United States)" -> "English", unless another installed keyboard is also English. Two keyboards of the same
+    // language get their keyboard's name too: "English (United States) - US" and "... - United States-International".
     static string LayoutLabel(IntPtr hkl)
     {
         string name = Win32.LayoutName(hkl), shortName = ShortName(name);
+        string label = shortName;
         foreach (IntPtr other in Win32.Layouts())
-            if (other != hkl && ShortName(Win32.LayoutName(other)) == shortName) return name;
-        return shortName;
+        {
+            if (other == hkl || ShortName(Win32.LayoutName(other)) != shortName) continue;
+            if (Win32.LayoutName(other) == name) return name + " - " + Win32.KeyboardName(hkl);
+            label = name;
+        }
+        return label;
     }
 
     static string ShortName(string name)
@@ -157,8 +163,7 @@ partial class AutoLangSwitcherContext
     {
         try
         {
-            if (!File.Exists(RulesFile)) return;
-            foreach (string line in File.ReadAllLines(RulesFile, Encoding.UTF8))
+            foreach (string line in (SavedFile.Read(RulesFile) ?? "").Split('\n'))
             {
                 string exe;
                 bool lockRule;
@@ -176,7 +181,6 @@ partial class AutoLangSwitcherContext
     {
         try
         {
-            Directory.CreateDirectory(DataDir);
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("; AutoLangSwitcher - language rules, set on the Apps tab.");
             sb.AppendLine("; program.exe = lock layout-id (always this language) or start layout-id (this language when opened)");
@@ -185,7 +189,7 @@ partial class AutoLangSwitcherContext
                 if (e.Value.Lock != IntPtr.Zero) sb.AppendLine(RuleLine(e.Key, true, e.Value.Lock));
                 if (e.Value.Start != IntPtr.Zero) sb.AppendLine(RuleLine(e.Key, false, e.Value.Start));
             }
-            File.WriteAllText(RulesFile, sb.ToString(), Encoding.UTF8);
+            SavedFile.Write(RulesFile, sb.ToString());
         }
         catch (Exception ex) { Log("could not save " + RulesFile + ": " + ex.Message); }
     }

@@ -24,15 +24,50 @@ enum Browsers {
         return host.contains(".") ? host : nil
     }
 
-    // Private windows: Edge "InPrivate", Chrome "Incognito", Firefox "Private Browsing", Brave "(Private)". English names
-    // only. The title holds the page's title too, so there only the browser's own ending counts.
+    // What browsers call their private windows, in lower case (Browsers.cs has the same list). Edge says InPrivate in every
+    // language. shortcut: the main languages, from the browsers' own translations as known; another needs its words added here.
+    static let privateNames = [
+        "incognito", "private browsing", "private",                                   // English; Italian, Polish and Dutch Chrome
+        "\u{5D2}\u{5DC}\u{5D9}\u{5E9}\u{5D4} \u{5D1}\u{5E1}\u{5EA}\u{5E8}", "\u{5D2}\u{5DC}\u{5D9}\u{5E9}\u{5D4} \u{5E4}\u{5E8}\u{5D8}\u{5D9}\u{5EA}",   // Hebrew
+        "инкогнито", "приватный просмотр", "анонімний", "приватний перегляд",         // Russian, Ukrainian
+        "\u{627}\u{644}\u{62A}\u{635}\u{641}\u{62D} \u{627}\u{644}\u{645}\u{62A}\u{62E}\u{641}\u{64A}", "\u{627}\u{644}\u{62A}\u{635}\u{641}\u{62D} \u{627}\u{644}\u{62E}\u{627}\u{635}",   // Arabic
+        "\u{62A}\u{635}\u{641}\u{62D} \u{62E}\u{627}\u{635}",
+        "navigation privée", "incógnito", "navegación privada",                       // French, Spanish
+        "inkognito", "privater modus", "privates fenster",                            // German
+        "navigazione anonima", "navigazione in incognito", "navigazione privata",     // Italian
+        "anônima", "anónima", "navegação privativa", "navegação privada",             // Portuguese
+        "tryb prywatny", "privénavigatie", "gizli", "gizli gezinti",                  // Polish, Dutch, Turkish
+        "シークレット", "プライベートブラウジング", "시크릿", "无痕模式", "隐私浏览", "無痕",   // Japanese, Korean, Chinese
+    ]
+
+    // The title starts with the page's own title, so only the browser's ending counts: "... - Google Chrome (Incognito)",
+    // "... (Private)", "... Mozilla Firefox Private Browsing"; and Edge's "... - [InPrivate] - Microsoft Edge".
     static func isPrivateTitle(_ title: String) -> Bool {
-        title.contains("[InPrivate]") || title.hasSuffix("(Incognito)") || title.hasSuffix("(Private)") || title.hasSuffix("Private Browsing")
+        if title.contains("[InPrivate]") { return true }
+        // Without the invisible direction marks that may end a Hebrew or Arabic title.
+        let end = title.trimmingCharacters(in: CharacterSet(charactersIn: " \u{200E}\u{200F}\u{202C}\u{2069}")).lowercased()
+        // "Private" and "Gizli" alone are everyday words: only in brackets.
+        return privateNames.contains { end.hasSuffix("(\($0))") || ($0.contains(" ") && end.hasSuffix($0)) }
     }
 
     // A button or label in the browser's toolbar (not the page), like Chrome's "Incognito" profile button.
     static func isPrivateText(_ text: String) -> Bool {
-        text.contains("InPrivate") || text.contains("Incognito") || text.contains("Private Browsing")
+        let t = text.lowercased()
+        return t.contains("inprivate") || privateNames.contains { $0 != "private" && $0 != "gizli" && t.contains($0) }
+    }
+
+    // The log without the names of websites, to paste into a public report: "site1", "site2"...
+    static func hideSites(_ log: String) -> String {
+        guard let sites = try? NSRegularExpression(pattern: prefix + "[^\\s:,]+") else { return "" }
+        let text = log as NSString
+        var seen: [String] = [], out = "", at = 0
+        for m in sites.matches(in: log, range: NSRange(location: 0, length: text.length)) {
+            let name = text.substring(with: m.range)
+            if !seen.contains(name) { seen.append(name) }
+            out += text.substring(with: NSRange(location: at, length: m.range.location - at)) + "site\(seen.firstIndex(of: name)! + 1)"
+            at = m.range.location + m.range.length
+        }
+        return out + text.substring(from: at)
     }
 
     // MARK: Accessibility
@@ -110,6 +145,12 @@ enum Browsers {
               "private: a page with Private or Incognito in its title is not a private window")
         check(isPrivateText("Incognito") && isPrivateText("InPrivate browsing") && !isPrivateText("Personal"),
               "private: the profile button of a private window")
+        check(isPrivateTitle("x - Google Chrome (\u{5D2}\u{5DC}\u{5D9}\u{5E9}\u{5D4} \u{5D1}\u{5E1}\u{5EA}\u{5E8})\u{200F}") &&
+              isPrivateTitle("x \u{2014} Navigation priv\u{E9}e") && isPrivateText("Inkognito"), "private: also in other languages")
+        check(!isPrivateTitle("What is Private") && !isPrivateTitle("Inkognito - Google Chrome"),
+              "private: the same words in a page's title don't count")
+        check(hideSites("focus site:mail.google.com: x\nfocus site:github.com: y\nauto switch site:mail.google.com: com.google.Chrome") ==
+              "focus site1: x\nfocus site2: y\nauto switch site1: com.google.Chrome", "log: websites' names are left out of the copy")
         return fails
     }
 }

@@ -191,8 +191,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var keepShown = Set<String>()   // the words keepView was filled with
     var myWordsView: NSTextView?
     var offView: NSTextView?
+    var appKeysView: AppKeysView?
+
+    var newVersion: (version: String, url: URL)?   // a newer release, once found (Updates.swift)
+    var updateItem: NSMenuItem?
+    let appKeysMenu = NSMenu()                     // filled each time it opens
 
     lazy var smart = SmartSwitch(app: self)
+    lazy var appKeys = AppKeys(app: self)
 
     func launchAgentURL(_ label: String) -> URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -201,11 +207,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Only one copy at a time: the one just opened wins, so opening a new version (say from the DMG) replaces an
-        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar.
+        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar. Copies
+        // opened at the same moment (Start at Login and the Dock) must not close each other: only older ones are closed.
         if let id = Bundle.main.bundleIdentifier {
-            let me = NSRunningApplication.current.processIdentifier
+            let me = ProcessInfo.processInfo.processIdentifier
             NSRunningApplication.runningApplications(withBundleIdentifier: id)
-                .filter { $0.processIdentifier != me }.forEach { $0.terminate() }
+                .filter { $0.processIdentifier != me && Self.isOlder($0.processIdentifier, than: me) }.forEach { $0.terminate() }
         }
         // An older Keyboard Memory would fight over the input source; close it.
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.legacyBundleID).forEach { $0.terminate() }
@@ -218,9 +225,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pointLaunchAgentHere()
         startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)   // an app that hangs must not hold this one up (6 s else)
         NSApp.servicesProvider = self   // Fix Keyboard Language in the Services menu (SelectionFix.swift)
         NSUpdateDynamicServices()
         smart.load()
+        appKeys.load()
+        startUpdateChecks()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
         capsBadgeOn = UserDefaults.standard.object(forKey: Self.capsBadgeKey) as? Bool ?? true
@@ -241,6 +251,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let front = NSWorkspace.shared.frontmostApplication { handleActivation(front) }
     }
+
+    // Was process `a` started before process `b`? NSRunningApplication's own date is missing for one started at login.
+    static func isOlder(_ a: pid_t, than b: pid_t) -> Bool {
+        func started(_ pid: pid_t) -> (Int, Int32) {
+            var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+            var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+            guard sysctl(&name, 4, &info, &size, nil, 0) == 0, size > 0 else { return (0, 0) }
+            let t = info.kp_proc.p_un.__p_starttime
+            return (Int(t.tv_sec), Int32(t.tv_usec))
+        }
+        let (x, y) = (started(a), started(b))
+        return x == y ? a < b : x < y
+    }
+
+    // An edited list on the Words or Smart switch off tab is saved when its box is left; closing the window or quitting
+    // doesn't leave it by itself.
+    @objc func settingsClosing(_ note: Notification) { settingsWindow?.makeFirstResponder(nil) }
+    func applicationWillTerminate(_ notification: Notification) { settingsWindow?.makeFirstResponder(nil) }
 
     // MARK: Core logic
 
@@ -399,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard on != capsOn, let button = statusItem.button else { return }
         capsOn = on
         button.image = on ? capsIcon : normalIcon
-        button.toolTip = on ? "CAPS LOCK ON - AutoLangSwitcher" : "AutoLangSwitcher"
+        updateTooltip()
         updateCapsBadge()
     }
 
@@ -426,7 +454,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pauseItem = NSMenuItem(title: "Pause", action: #selector(togglePause), keyEquivalent: "")
         pauseItem.target = self
         menu.addItem(pauseItem)
+        let keysItem = NSMenuItem(title: "App keys", action: nil, keyEquivalent: "")
+        appKeysMenu.delegate = self   // menuNeedsUpdate (LanguageRules.swift)
+        keysItem.submenu = appKeysMenu
+        menu.addItem(keysItem)
         menu.addItem(.separator())
+
+        let update = NSMenuItem(title: "Check for Updates…", action: #selector(updateItemClicked), keyEquivalent: "")
+        update.target = self
+        menu.addItem(update)
+        updateItem = update
 
         let about = NSMenuItem(title: "About AutoLangSwitcher", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
@@ -464,9 +501,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func setPaused(_ value: Bool) {
+        let resumed = paused && !value
         paused = value
         pauseItem.state = value ? .on : .off
         pauseBox?.state = value ? .on : .off
+        // Look at the app in front as if it just came there (the website in a browser too).
+        if resumed, let front = NSWorkspace.shared.frontmostApplication { handleActivation(front) }
     }
 
     @objc func togglePause() {
@@ -558,9 +598,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 // MARK: - Settings window
-// Same tabs as the Windows version (SettingsWindow.cs): Apps, General, Saved list, Log, Help.
+// Same tabs as the Windows version (SettingsWindow.cs).
 
-extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDelegate {
+extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDelegate, NSTextViewDelegate {
 
     @objc func showSettings() {
         if settingsWindow == nil { buildSettingsWindow() }
@@ -570,14 +610,16 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     }
 
     // Menu bar menu > Help: the Settings window, on the Help tab.
-    @objc func showHelp() {
+    @objc func showHelp() { showSettingsTab("Help") }
+
+    func showSettingsTab(_ name: String) {
         if settingsWindow == nil { buildSettingsWindow() }
-        settingsTabs?.selectTabViewItem(withIdentifier: "Help")
+        settingsTabs?.selectTabViewItem(withIdentifier: name)
         showSettings()
     }
 
     func buildSettingsWindow() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 440),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 440),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "AutoLangSwitcher Settings"
@@ -591,6 +633,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         tabs.addTabViewItem(tabItem("General", generalTab()))
         tabs.addTabViewItem(tabItem("Smart switch off", offAppsTab()))
         tabs.addTabViewItem(tabItem("Words", wordsTab()))
+        let keysView = AppKeysView(appKeys)
+        appKeysView = keysView
+        tabs.addTabViewItem(tabItem("App keys", keysView))
         tabs.addTabViewItem(tabItem("Saved list", savedListTab()))
         tabs.addTabViewItem(tabItem("Log", logTab()))
         tabs.addTabViewItem(tabItem("What's new", whatsNewTab()))
@@ -609,6 +654,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         window.contentView = content
         settingsTabs = tabs
         settingsWindow = window
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsClosing(_:)), name: NSWindow.willCloseNotification, object: window)
     }
 
     // Reload the visible tab each time it is shown, so it is never out of date.
@@ -622,8 +668,10 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         case "Apps", "Sites": fillApps()
         case "General":
             loginBox?.state = loginEnabled ? .on : .off
-            showKeepWords()   // a fix undone since adds words
-        case "Smart switch off": offView?.string = smart.offAppsText
+        // Not while the box is being edited.
+        case "Words": if settingsWindow?.firstResponder !== keepView { showKeepWords() }   // a fix undone since adds words
+        case "Smart switch off": if settingsWindow?.firstResponder !== offView { offView?.string = smart.offAppsText }
+        case "App keys": appKeysView?.refresh()
         case "Saved list": fillSavedList()
         case "Log": fillLog()
         default: break
@@ -870,7 +918,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         let caps = NSButton(checkboxWithTitle: "Show an orange A next to the text cursor while Caps Lock is on",
                             target: self, action: #selector(capsBadgeBoxClicked(_:)))
         caps.state = capsBadgeOn ? .on : .off
-        let stack = NSStackView(views: [pause, login, caps, sites, smartOn, smartGroup])
+        let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
+        updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
+        let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -929,7 +979,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         myWordsView?.string = smart.myWordsText
     }
 
-    // MARK: Smart switch off tab
+    func textDidEndEditing(_ note: Notification) {
+        if note.object as? NSTextView === offView { saveOffApps() } else { saveKeepWords() }
+    }
 
     // MARK: Words tab: My words (real words the dictionary lacks) above the never-change list (as typed)
 
@@ -939,6 +991,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
             title.preferredMaxLayoutWidth = 480
             let (scroll, text) = makeTextView()
             text.isEditable = true
+            text.delegate = self
             scroll.borderType = .bezelBorder
             scroll.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalToConstant: 480),
@@ -974,6 +1027,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     func offAppsTab() -> NSView {
         let (scroll, text) = makeTextView()
         text.isEditable = true
+        text.delegate = self
         offView = text
         let label = NSTextField(wrappingLabelWithString: "Smart Keyboard Auto Switch stays off in these apps (bundle ids, one per line; " +
                                 "\"com.jetbrains.*\" matches a family). Code editors and terminals are here to start with: " +
@@ -1057,7 +1111,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
 
     @objc func copyLog() {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(logLines.joined(separator: "\n"), forType: .string)
+        NSPasteboard.general.setString(Browsers.hideSites(logLines.joined(separator: "\n")), forType: .string)
     }
 
     @objc func clearLog() {
@@ -1149,14 +1203,70 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         help.enumerateAttribute(.attachment, in: NSRange(location: 0, length: help.length)) { v, _, _ in if v != nil { pictures += 1 } }
         print("Help page: \(help.length) characters, \(pictures) picture(s)")
         // The Help and What's new tabs themselves, to check how the pages look (not used in the page).
-        for (tab, file) in [("Help", "check-help.png"), ("What's new", "check-whatsnew.png")] {
+        for (tab, file) in [("App keys", "check-appkeys.png"), ("Help", "check-help.png"), ("What's new", "check-whatsnew.png")] {
             tabs.selectTabViewItem(withIdentifier: tab)
             view.layoutSubtreeIfNeeded()
+            if tab == "App keys", let keys = appKeysView {   // as if "ca" was typed for F2
+                appKeys.keys = ["F1": "com.apple.Safari", "F5": "com.apple.mail"]
+                keys.refresh()
+                keys.boxes[1].stringValue = "ca"
+                keys.open(1, "ca")
+            }
             if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(file))
             }
         }
+        // The menu bar icon with the new version dot.
+        let icon = NSButton(image: normalIcon, target: nil, action: nil)
+        icon.isBordered = false
+        icon.frame = NSRect(x: 0, y: 0, width: 28, height: 24)
+        Self.addUpdateDot(to: icon)
+        view.addSubview(icon)
+        view.layoutSubtreeIfNeeded()
+        if let rep = icon.bitmapImageRepForCachingDisplay(in: icon.bounds) {
+            icon.cacheDisplay(in: icon.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("check-icon.png"))
+        }
+    }
+
+    // AutoLangSwitcher --help-page <file>: the Help tab as a page of the download site (docs/help-mac.html).
+    // docs/lang.js translates it. The build on GitHub checks that it is up to date.
+    static func saveHelpPage(to file: String) throws {
+        var html = helpHTML.replacingOccurrences(of: "{FIXKEY}", with: SmartSwitch.fixKeys[0].name)
+        for name in shotNames {
+            let data = try Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("help-\(name).png"))
+            html = html.replacingOccurrences(of: "{IMG:\(name)}", with: "<img class='shot' alt='' src='data:image/png;base64,\(data.base64EncodedString())'>")
+        }
+        var contents = "<ul class='contents'>\n"
+        var parts = html.components(separatedBy: "<h2>")
+        for i in 1..<parts.count {
+            let title = parts[i].components(separatedBy: "</h2>")[0]
+            let id = title.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.joined(separator: "-")
+            contents += "<li><a href='#\(id)'>\(title)</a></li>\n"
+            parts[i] = "<h2 id='\(id)'>" + parts[i]
+        }
+        parts[0] += contents + "</ul>\n\n"
+        html = parts.joined()
+            .replacingOccurrences(of: "<html>", with: "<!DOCTYPE html>\n<html lang='en'>")
+            .replacingOccurrences(of: "<style>", with: "<meta name='viewport' content='width=device-width, initial-scale=1'>\n" +
+                "<title>AutoLangSwitcher Help for Mac</title>\n<script src='lang.js'></script>\n<style>")
+            .replacingOccurrences(of: "</style>", with: """
+                body { font-size: 16px; line-height: 1.6; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; overflow-wrap: break-word; }
+                h1 { font-size: 26px; } h2 { font-size: 20px; margin-top: 28px; } li { margin: 4px 0; }
+                kbd, code { font-size: 0.9em; padding: 1px 4px; border-radius: 3px; }
+                .note { border-left: 3px solid #1a5fb4; padding-left: 12px; }
+                .shot { max-width: 100%; margin: 8px 0; }
+                .contents { columns: 2; }
+                [dir=rtl] ul, [dir=rtl] ol { padding: 0 22px 0 0; }
+                [dir=rtl] .note { border-left: 0; border-right: 3px solid #1a5fb4; padding: 0 12px 0 0; }
+                @media (max-width: 560px) { .contents { columns: 1; } }
+                </style>
+                """)
+            .replacingOccurrences(of: "<h1>AutoLangSwitcher</h1>", with: "<p><a href='./'>&larr; Download page</a></p>\n" +
+                "<h1>AutoLangSwitcher Help for Mac</h1>\n<p class='note'>This is the <b>Help</b> tab of the Mac app.</p>\n" +
+                "<p><a href='help.html'>Help for the Windows app</a></p>")
+        try (html + "\n").write(toFile: file, atomically: true, encoding: .utf8)
     }
 
     // The Help tab's page. NSAttributedString reads simple HTML and CSS only. Hebrew is written as entities.
@@ -1191,8 +1301,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         see <b>Websites in browsers</b> below.</p>
 
         <h2>The menu bar menu</h2>
-        <p>Click the keyboard icon in the menu bar: <b>Settings…</b> opens this window, <b>Help</b> opens it on this page, and
-        <b>Pause</b> stops switching for a while.</p>
+        <p>Click the keyboard icon in the menu bar: <b>Settings…</b> opens this window, <b>Help</b> opens it on this page,
+        <b>Pause</b> stops switching for a while, <b>App keys</b> lists the keys you set to open apps (click one to open its app), and
+        <b>Check for Updates…</b> looks for a newer version.</p>
 
         <h2>The tabs</h2>
         {IMG:apps}
@@ -1202,10 +1313,14 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <b>Right-click</b> (or Control-click) an app to forget it, or select several (<kbd>Command</kbd>-click) and right-click to change
         them together.</li>
         <li><b>Sites:</b> the same for websites in a browser: their input sources, and <b>Start in</b> and <b>Locked to</b> rules.
-        To set one up for a website you haven't used yet, type it next to <b>Add</b> (for example <code>web.whatsapp.com</code>).
-        {IMG:sites}</li>
-        <li><b>General:</b> pause it, start it when you log in, the Caps Lock badge, websites in browsers, and Smart Keyboard Auto Switch.</li>
+        To set one up for a website you haven't used yet, type it next to <b>Add</b> (for example <code>web.whatsapp.com</code>).</li>
+        </ul>
+        {IMG:sites}
+        <ul>
+        <li><b>General:</b> pause it, start it when you log in, check for updates, the Caps Lock badge, websites in browsers, and Smart Keyboard Auto Switch.</li>
         <li><b>Smart switch off:</b> the apps where Smart Keyboard Auto Switch stays off, by bundle id (<code>com.jetbrains.*</code> matches a family).</li>
+        <li><b>Words:</b> words to leave alone, and your own words (see <b>Smart Keyboard Auto Switch</b> below).</li>
+        <li><b>App keys:</b> the app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</li>
         <li><b>Saved list:</b> the remembered list, as stored in the app's preferences.</li>
         <li><b>Log:</b> what it has been doing: <span class='blue'>blue</span> switches you made, <span class='green'>green</span> switches it made,
         <span class='purple'>purple</span> smart switch, <span class='gray'>gray</span> focus changes, <span class='red'>red</span> problems.</li>
@@ -1254,7 +1369,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart</b> box on the <b>Apps</b> tab), not per website.</li>
         <li><b>Private windows</b> (Incognito, InPrivate, Private Browsing): nothing is remembered from them. Websites you already have
         still get their input source; a new one gets the browser's and isn't added to the <b>Sites</b> tab. A private window is
-        recognized by the words the browser shows (in English); a Safari private window may not be recognized.</li>
+        recognized by the words the browser shows (in the most common languages); a Safari private window may not be recognized.</li>
         <li>To turn it off, untick <b>Remember the input source per website in browsers</b> on the <b>General</b> tab: each browser
         then has one input source again. The websites already saved are kept, greyed out on the <b>Sites</b> tab; delete them there
         with <b>Remove all</b> or right-click, <b>Forget</b>.</li>
@@ -1296,9 +1411,26 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         </ul>
         {IMG:off}
         {IMG:words}
-        <p class='note'><b>Privacy:</b> the letters of the current word stay in memory only until you finish it. Nothing is logged or sent, and only
+        <p class='note'><b>Privacy:</b> the letters of the last few words stay in memory only while you type. Nothing is logged or sent, and only
         the never-change list and My words are saved. Password fields are never read (macOS hides them from all apps). While the feature is off,
-        AutoLangSwitcher doesn't read your typing at all.</p>
+        AutoLangSwitcher doesn't read your typing at all (with <b>App keys</b> set, only which key is pressed is looked at, to notice a
+        held <kbd>F</kbd> key).</p>
+
+        <h2>App keys</h2>
+        <p class='lead'>Optional: no key is set until you choose one on the App keys tab.</p>
+        <p>Hold one of <kbd>F1</kbd> to <kbd>F12</kbd> for half a second to open an app. If it is already open, it comes to the front.
+        Choose the apps on the <b>App keys</b> tab: click a box and type any part of the name (in either keyboard language), or pick from the
+        list. Empty the box to clear the key. <b>App keys</b> in the menu bar menu shows the keys you set.</p>
+        <ul>
+        <li>On a Mac the top row changes the brightness and volume. Hold <kbd>fn</kbd> (or the Globe key) together with the F key, or turn on
+        <b>Use F1, F2, etc. keys as standard function keys</b> in System Settings &gt; Keyboard &gt; Keyboard Shortcuts &gt; Function Keys.</li>
+        <li>A <b>quick press</b> works as usual. When you hold the key, only the app opens.</li>
+        <li>On a key you set, the quick press reaches the app when you let go of the key, and holding it no longer repeats it.</li>
+        <li>Keys you didn't set, and combinations like <kbd>Command</kbd>+<kbd>F5</kbd> or <kbd>Control</kbd>+<kbd>F2</kbd>, are never touched.</li>
+        <li>It needs the <b>Accessibility</b> permission, the same one as Smart Keyboard Auto Switch.</li>
+        <li><b>Pause</b> in the menu bar menu pauses the app keys too. To turn them off for good, untick <b>Open apps by holding F1 to F12</b>
+        on the <b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
+        </ul>
 
         <h2>How it works</h2>
         <ol>
@@ -1316,6 +1448,10 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>an issue on GitHub</a>.</li>
         <li><b>Pause</b> it from the menu bar to switch input sources by hand for a while.</li>
         <li>While Caps Lock is on, the menu bar keyboard turns orange and shows a capital <b>A</b>, and a small orange <b>A</b> appears under the text cursor. Finding the text cursor needs the Accessibility permission; without it, or in apps that don't say where their text cursor is, a bigger one shows at the bottom middle of the window instead. To hide it, untick <b>Show an orange A next to the text cursor</b> on the <b>General</b> tab.</li>
+        <li><b>Check for Updates…</b> in the menu bar menu asks GitHub for the latest version. It also checks once a day by itself, unless
+        you untick that on the General tab. Only the list of versions is fetched; nothing about you is sent. When there is a newer version,
+        the menu bar icon gets a <b>red dot</b> until you update, and the item becomes <b>Download Version…</b>: open the downloaded file and
+        drag AutoLangSwitcher onto the Applications folder, replacing the old copy.</li>
         </ul>
         </body></html>
         """
@@ -1338,8 +1474,16 @@ struct Main {
 extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
-        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()) }
+        if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()
+                                                                       + AppKeys.selfTest() + AppDelegate.updateSelfTest()) }
         let args = CommandLine.arguments
+        if args.count == 3, args[1] == "--help-page" {
+            do { try AppDelegate.saveHelpPage(to: args[2]) } catch {
+                print("the Help page could not be written: \(error)")
+                exit(1)
+            }
+            exit(0)
+        }
         if args.count == 3, args[1] == "--screenshots" {
             AppDelegate().takeScreenshots(to: args[2])
             exit(0)

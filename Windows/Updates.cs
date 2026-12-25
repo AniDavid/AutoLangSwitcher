@@ -74,7 +74,7 @@ partial class AutoLangSwitcherContext
     static string WingetCommand(string exe)
     {
         return "/c \"winget upgrade --id AniDavid.AutoLangSwitcher --exact --accept-source-agreements --accept-package-agreements" +
-            " || pause & start \"\" \"" + exe + "\"\"";   // || also catches winget's negative error codes
+            " || pause & start \"\" \"" + exe + "\" --after-update\"";   // || also catches winget's negative error codes
     }
 
     void GetUpdate(bool ask)
@@ -121,6 +121,7 @@ partial class AutoLangSwitcherContext
             newVersion = t.Result;
             bool winget = CanWingetUpgrade();
             updateItem.Text = (winget ? "Install version " : "Download version ") + newVersion + "...";
+            ShowUpdateBadge();
             Log("update check: version " + newVersion + " is available");
             if (manual)
             {
@@ -137,6 +138,16 @@ partial class AutoLangSwitcherContext
                     (winget ? "install" : "download") + " it.", ToolTipIcon.Info);
             }
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // A red dot on the tray icon and next to the menu item. It stays until the new version is installed.
+    void ShowUpdateBadge()
+    {
+        normalIcon = MakeIcon(false, true);
+        capsIcon = MakeIcon(true, true);
+        tray.Icon = capsOn ? capsIcon : normalIcon;
+        updateItem.Image = normalIcon.ToBitmap();
+        UpdateTooltip();
     }
 
     static string FetchLatestVersion()
@@ -168,7 +179,7 @@ partial class AutoLangSwitcherContext
 
     void OpenReleasesPage()
     {
-        try { Process.Start(ReleasesPage); }
+        try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); }
         catch (Exception ex) { Log("could not open the download page: " + ex.Message); }
     }
 
@@ -180,7 +191,7 @@ partial class AutoLangSwitcherContext
         check(IsNewer(new Version("1.10.0"), new Version("1.9.0.0")), "1.10.0 is newer than 1.9.0.0");
         check(!IsNewer(new Version("1.2.1"), new Version("1.2.1.0")), "1.2.1 is not newer than 1.2.1.0");
         check(WingetCommand(@"C:\Program Files\AutoLangSwitcher\AutoLangSwitcher.exe").EndsWith(
-            "& start \"\" \"C:\\Program Files\\AutoLangSwitcher\\AutoLangSwitcher.exe\"\""),
+            "& start \"\" \"C:\\Program Files\\AutoLangSwitcher\\AutoLangSwitcher.exe\" --after-update\""),
             "after winget upgrade, the installed app is started again (its path quoted)");
     }
 }

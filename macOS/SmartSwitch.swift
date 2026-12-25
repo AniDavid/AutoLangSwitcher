@@ -5,6 +5,7 @@
 
 import Cocoa
 import Carbon
+import IOKit.hidsystem
 
 struct KeyStroke { var code: UInt16; var shift, option, caps: Bool }
 struct TypedWord { var keys: [KeyStroke]; var source: String }   // source: input source id
@@ -50,6 +51,7 @@ final class SmartSwitch {
     var fixBack = "", fixSource = "", fixBackSource = ""
     var fixErase = 0, fixPid: pid_t = 0, fixIsUndo = false
     var fixOpenEnd = false   // ended with punctuation: a Space may still follow
+    var fixCapsOff = false   // the words were typed with Caps Lock on by mistake: turn it off too
     var fixForced = false    // made by the fix key with no fix waiting
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     var lastWord: (word: TypedWord, ender: String, pid: pid_t)?
@@ -110,18 +112,28 @@ final class SmartSwitch {
     // The never-change list as text, one word per line.
     var keepWordsText: String { keepWords.sorted().joined(separator: "\n") }
 
-    // Replaces the list with the words in `text` (separated by spaces, commas or new lines), plus
-    // `keeping`, and saves it.
+    // Replaces the list with the words in `text` (separated by spaces or new lines), plus `keeping`, and saves it.
     func setKeepWords(_ text: String, keeping: Set<String> = []) {
-        keepWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
-            .union(keeping)
+        keepWords = Self.keepWordsOf(text).union(keeping)
         UserDefaults.standard.set(keepWords.sorted(), forKey: "smartSwitchNeverChange")
+    }
+
+    // Commas are part of a word: words are listed as typed, and the comma key is a letter on the Hebrew keyboard. Only at
+    // the end they are dropped (see isKept).
+    static func keepWordsOf(_ text: String) -> Set<String> {
+        Set(text.split(whereSeparator: { $0.isWhitespace }).map { withoutEnders($0.lowercased()) }.filter { !$0.isEmpty })
+    }
+
+    static func withoutEnders(_ word: String) -> String {
+        String(word.reversed().drop(while: { wordEnders.contains($0) }).reversed())
     }
 
     var offAppsText: String { offApps.sorted().joined(separator: "\n") }
 
     func setOffApps(_ text: String) {
-        offApps = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
+        // An app without a bundle id is listed by its file name, which can have spaces.
+        offApps = Set(text.split(whereSeparator: { $0.isNewline || $0 == "," })
+                        .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty })
         UserDefaults.standard.set(offApps.sorted(), forKey: "smartSwitchOffApps")
         offPid = -1   // work it out again
     }
@@ -156,7 +168,7 @@ final class SmartSwitch {
     // typed word (on a Hebrew/English Mac they are Hebrew letters).
     func isKept(_ typed: String) -> Bool {
         let t = typed.lowercased()
-        return keepWords.contains(t) || keepWords.contains(String(t.reversed().drop(while: { Self.wordEnders.contains($0) }).reversed()))
+        return keepWords.contains(t) || keepWords.contains(Self.withoutEnders(t))
     }
 
     // True once every enabled language's spell checker is loaded. Loading one can be slow, so it never
@@ -195,6 +207,7 @@ final class SmartSwitch {
         refreshLayouts()
         _ = spellersReady()   // load them soon: a word ended with Return is checked inside the tap
         app.log("smart switch on")
+        app.appKeys.moveFirst()
     }
 
     func stop() {
@@ -242,6 +255,7 @@ final class SmartSwitch {
         let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
         if isFixKey(code, flags) {
+            if fixText != nil, Date() >= fixUntil || NSWorkspace.shared.frontmostApplication?.processIdentifier != fixPid { setFix(nil) }   // too late for it
             if fixText != nil {
                 DispatchQueue.main.async { self.applyFix() }
                 return true
@@ -400,6 +414,7 @@ final class SmartSwitch {
             fixBackSource = layout.id
             fixIsUndo = false
             fixForced = false
+            fixCapsOff = capsOff
             fixOpenEnd = ender.count == 1 && ender != " " && thenReturn == nil
             if auto {
                 setFix(meantRun + ender)
@@ -424,6 +439,7 @@ final class SmartSwitch {
             fixBackSource = layout.id
             fixIsUndo = false
             fixForced = false
+            fixCapsOff = false
             fixOpenEnd = ender.count == 1 && ender != " " && thenReturn == nil
             if auto {
                 setFix(fixed + ender)
@@ -468,6 +484,7 @@ final class SmartSwitch {
         fixBackSource = layout.id
         fixIsUndo = false
         fixForced = true
+        fixCapsOff = false
         fixOpenEnd = false
         setFix(b.text + ender)
         applyFix()
@@ -499,6 +516,7 @@ final class SmartSwitch {
             return false
         }
         InputSources.select(fixSource)   // the app then remembers it like a switch made by hand
+        if fixCapsOff && !fixIsUndo { Self.turnCapsLockOff() }
         Self.retype(erase: fixErase, text: text, thenReturn: thenReturn)
         history.removeAll()   // the screen now differs from what was typed
         word.removeAll()
@@ -508,10 +526,7 @@ final class SmartSwitch {
             return true
         }
         if fixIsUndo {
-            let undone = text.split(separator: " ").map {
-                $0.trimmingCharacters(in: CharacterSet(charactersIn: Self.wordEnders)).lowercased()
-            }
-            setKeepWords(keepWordsText + "\n" + undone.joined(separator: "\n"))
+            setKeepWords(keepWordsText + "\n" + text)
             app.log("smart switch \(app.currentApp ?? "?"): fix undone, those words are on the never-change list now")
             return true
         }
@@ -525,6 +540,17 @@ final class SmartSwitch {
         fixBack = text
         setFix(back)
         return true
+    }
+
+    // Caps Lock is a state of the keyboard: a key event can't change it.
+    static func turnCapsLockOff() {
+        let service = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching(kIOHIDSystemClass))
+        guard service != 0 else { return }
+        defer { IOObjectRelease(service) }
+        var connect: io_connect_t = 0
+        guard IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect) == KERN_SUCCESS else { return }
+        IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), false)
+        IOServiceClose(connect)
     }
 
     // Deletes `erase` characters, then types `text`, as key events tagged with `marker`.
@@ -732,6 +758,7 @@ final class SmartSwitch {
             if !ok { fails += 1 }
         }
         let shalom = "\u{05E9}\u{05DC}\u{05D5}\u{05DD}"
+        check(keepWordsOf(",usv akt,\nABC, d;e\n,\n") == [",usv", "akt", "abc", "d;e"], "never-change list: words with the comma key stay whole")
         print("spelling dictionaries: " + NSSpellChecker.shared.availableLanguages.joined(separator: " "))
         if Spelling.check("en", "hello") != nil {
             check(Spelling.check("en", "hello") == true, "English dictionary knows 'hello'")

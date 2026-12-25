@@ -6,15 +6,21 @@ using System.Windows.Forms;
 // clipboard's own content is restored afterwards. Nothing selected: the key goes on to the program as usual.
 partial class AutoLangSwitcherContext
 {
-    void FixSelection(IntPtr hwnd)
+    // `safe`: not in a password field.
+    void FixSelection(IntPtr hwnd, bool safe)
     {
         FixKey key = FixKeys[fixKey];
-        if (Win32.GetForegroundWindow() != hwnd || Win32.IsPasswordBox(hwnd))
+        if (Win32.GetForegroundWindow() != hwnd || !safe)
         {
             Win32.Tap(key.Vk, key.CtrlShift);
             return;
         }
         DataObject saved = SaveClipboard();
+        if (saved == null)
+        {
+            Log("smart switch " + curExe + ": the clipboard is in use by another program, selected text left alone");
+            return;
+        }
         uint seq = Win32.GetClipboardSequenceNumber();
         Win32.CtrlKey(0x43);   // Ctrl+C
         int start = Environment.TickCount;
@@ -32,7 +38,7 @@ partial class AutoLangSwitcherContext
             string changed = string.IsNullOrEmpty(text) ? null : ConvertSelection(text, Win32.LayoutOf(hwnd), out from, out to);
             if (changed == null || Win32.GetForegroundWindow() != hwnd)
             {
-                RestoreClipboard(saved);
+                if (Win32.GetClipboardSequenceNumber() != seq) RestoreClipboard(saved);
                 if (string.IsNullOrEmpty(text)) Win32.Tap(key.Vk, key.CtrlShift);   // nothing selected
                 else Log("smart switch " + curExe + ": " + FixKeyName + " pressed, nothing in the selected text to change");
                 return;
@@ -44,6 +50,7 @@ partial class AutoLangSwitcherContext
                 RestoreClipboard(saved);
                 return;
             }
+            uint ours = Win32.GetClipboardSequenceNumber();
             Win32.CtrlKey(0x56);   // Ctrl+V
             int error;
             Win32.RequestLayout(hwnd, to, out error);   // carry on typing in the language the text is in now
@@ -51,13 +58,18 @@ partial class AutoLangSwitcherContext
                 " characters) changed to " + Win32.LayoutName(to));
             Timer restore = new Timer();
             restore.Interval = 500;   // after the program has pasted
-            restore.Tick += delegate { restore.Stop(); restore.Dispose(); RestoreClipboard(saved); };
+            restore.Tick += delegate
+            {
+                restore.Stop();
+                restore.Dispose();
+                if (Win32.GetClipboardSequenceNumber() == ours) RestoreClipboard(saved);   // else something newer was copied
+            };
             restore.Start();
         };
         wait.Start();
     }
 
-    // A copy of every format on the clipboard that can be read (text, pictures, files...).
+    // A copy of every format on the clipboard that can be read (text, pictures, files...). Null if it can't be opened.
     static DataObject SaveClipboard()
     {
         DataObject saved = new DataObject();
@@ -73,7 +85,7 @@ partial class AutoLangSwitcherContext
                     }
                     catch { }
         }
-        catch { }
+        catch { return null; }
         return saved;
     }
 
@@ -98,7 +110,7 @@ partial class AutoLangSwitcherContext
         foreach (IntPtr hkl in layouts)
         {
             int n = 0;
-            foreach (char c in text) if (char.IsLetter(c) && KeyOf(c, hkl) != null) n++;
+            foreach (char c in text.Length > 1000 ? text.Substring(0, 1000) : text) if (char.IsLetter(c) && KeyOf(c, hkl) != null) n++;
             if (n > most || (n == most && n > 0 && hkl == current)) { most = n; from = hkl; }
         }
         if (most == 0) return null;
@@ -108,9 +120,10 @@ partial class AutoLangSwitcherContext
         {
             if (LangOf(hkl) == LangOf(from)) continue;
             string t = TypedOn(text, from, hkl);
-            int words = 0;
+            int words = 0, left = 50;   // the first words tell the language; a long text would take seconds
             foreach (string w in t.Split(new char[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                if (IsWord(LangOf(hkl), w.Trim(WordEnders.ToCharArray())) == true) words++;
+                if (left-- <= 0) break;
+                else if (IsWord(LangOf(hkl), w.Trim(WordEnders.ToCharArray())) == true) words++;
             if (words > bestWords) { best = t; bestWords = words; to = hkl; }
         }
         return best == null || best == text ? null : best;

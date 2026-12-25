@@ -90,6 +90,7 @@ enum CapsBadge {
         guard AXIsProcessTrusted() else { return nil }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.1)   // a busy app must not stall the badge
+        defer { AXUIElementSetMessagingTimeout(system, 1) }   // this one is for the whole app: back to the usual (see launch)
         guard let f = Browsers.attribute(system, kAXFocusedUIElementAttribute as String),
               CFGetTypeID(f) == AXUIElementGetTypeID() else { return nil }
         let focus = f as! AXUIElement

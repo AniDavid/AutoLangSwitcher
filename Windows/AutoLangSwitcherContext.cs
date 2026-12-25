@@ -51,10 +51,10 @@ partial class AutoLangSwitcherContext : ApplicationContext
     IntPtr expected = IntPtr.Zero;      // layout an automatic switch asked for, checked by Poll
     int retries = 0;                    // re-requests already made for the current switch
     IntPtr failedLayout = IntPtr.Zero;  // layout left behind by a failed switch; not the user's choice
-    bool dirty = false;
+    bool dirty = false, saveFailed = false;
     bool paused = false;
     bool capsOn = false;
-    readonly Icon normalIcon = MakeIcon(false), capsIcon = MakeIcon(true);
+    Icon normalIcon = MakeIcon(false, false), capsIcon = MakeIcon(true, false);   // replaced by ShowUpdateBadge
 
     public AutoLangSwitcherContext(bool welcome)
     {
@@ -67,6 +67,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
         // old exe. Replace that with this app's scheduled task (needs admin).
         if (Elevation.IsElevated && Startup.HasLegacy)
             Log("move startup to scheduled task: exit code " + Startup.Enable());
+        else if (Elevation.IsElevated && Startup.IsOutdated())
+            Log("update the startup task: exit code " + Startup.Enable());
 
         // Tray icon and menu
         tray.Icon = normalIcon;
@@ -101,6 +103,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
         OnForeground(Win32.GetForegroundWindow());
         LoadSmartSettings();
+        LoadAppKeys();
         StartUpdateChecks();
 
         if (firstRun || welcome)
@@ -127,6 +130,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Help", null, delegate { ShowHelp(); }));
         pauseItem = new ToolStripMenuItem("Pause", null, delegate { SetPaused(!paused); });
         menu.Items.Add(pauseItem);
+        menu.Items.Add(AppKeysMenu());
         menu.Items.Add(new ToolStripSeparator());
         updateItem = new ToolStripMenuItem("Check for updates...", null, delegate { UpdateMenuClicked(); });
         menu.Items.Add(updateItem);
@@ -139,6 +143,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     {
         if (hook != IntPtr.Zero) Win32.UnhookWinEvent(hook);
         StopSmart();
+        StopAppKeys();
         pollTimer.Stop();
         saveTimer.Stop();
         updateTimer.Stop();
@@ -182,7 +187,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         curPid = pid;
         curTitle = Win32.TitleOf(hwnd);
         if (exe != null && !paused) NoteProgramName(exe, pid);
-        curPrivate = sitesOn && exe != null && Browsers.Names.Contains(exe) && Win32.IsPrivateWindow(hwnd);
+        curPrivate = sitesOn && exe != null && Browsers.Names.Contains(exe) && Win32.IsPrivateWindow(hwnd, exe);
         if (curPrivate) Log("focus " + exe + ": private window, nothing is remembered from it");
         curSite = paused ? exe : SiteKey(hwnd, exe);
         SwitchTo(curSite);
@@ -213,6 +218,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         if (!Win32.IsInstalled(wanted))
         {
             Log("focus " + exe + ": saved layout " + Win32.LayoutName(wanted) + " is not installed, skipping");
+            failedLayout = Win32.LayoutOf(hwnd);   // keep the saved one: the layout in use now isn't the user's choice
             return;
         }
         // Always ask for the layout. With Windows' default "one input language for all apps"
@@ -268,6 +274,9 @@ partial class AutoLangSwitcherContext : ApplicationContext
                 string title = Win32.TitleOf(curHwnd);
                 if (title != curTitle)
                 {
+                    // Null: websites were just turned on, so this window wasn't looked at yet.
+                    if (!curPrivate) curPrivate = curTitle == null ? Win32.IsPrivateWindow(curHwnd, curApp) :
+                        Browsers.IsPrivateTitle(title) || Win32.IsFirefoxPrivate(curHwnd, curApp);
                     curTitle = title;
                     curSite = SiteKey(curHwnd, curApp);
                 }
@@ -343,7 +352,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
             string source = File.Exists(DataFile) ? DataFile : LegacyDataFile;
             if (!File.Exists(source)) return;
             if (source == LegacyDataFile) Log("loading settings from " + LegacyDataFile);
-            foreach (string raw in File.ReadAllLines(source, Encoding.UTF8))
+            foreach (string raw in SavedFile.Read(source).Split('\n'))
             {
                 string line = raw;
                 int semi = line.IndexOf(';');
@@ -357,24 +366,29 @@ partial class AutoLangSwitcherContext : ApplicationContext
                     map[exe] = new IntPtr(v);
             }
         }
-        catch { }
+        catch (Exception ex) { Log("could not read the remembered languages: " + ex.Message); }
     }
 
     void Save()
     {
         try
         {
-            Directory.CreateDirectory(DataDir);
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("; AutoLangSwitcher - last keyboard layout per application.");
             sb.AppendLine("; Format: program.exe = layout-id ; language. Delete a line to forget an app.");
             sb.AppendLine("; Exit AutoLangSwitcher before editing this file by hand.");
             foreach (KeyValuePair<string, IntPtr> e in map)
                 sb.AppendLine(e.Key + " = " + e.Value.ToInt64().ToString("X") + " ; " + Win32.LayoutName(e.Value));
-            File.WriteAllText(DataFile, sb.ToString(), Encoding.UTF8);
+            SavedFile.Write(DataFile, sb.ToString());
             dirty = false;
+            saveFailed = false;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            // Tried again every few seconds: one line in the log is enough.
+            if (!saveFailed) Log("could not save the remembered languages: " + ex.Message);
+            saveFailed = true;
+        }
     }
 
     // Saves right away after a change the user made from the menu.
@@ -396,8 +410,15 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
     void SetPaused(bool value)
     {
+        bool resumed = paused && !value;
         paused = value;
         pauseItem.Checked = value;
+        if (resumed)
+        {
+            // Look at the window in front as if it just came there: what was used during the pause isn't remembered.
+            curHwnd = IntPtr.Zero;
+            OnForeground(Win32.GetForegroundWindow());
+        }
         if (pauseBox != null) pauseBox.Checked = value;
         UpdateTooltip();
     }
@@ -416,7 +437,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     void UpdateTooltip()
     {
         string t = (capsOn ? "CAPS LOCK ON - " : "") + Title +(Elevation.IsElevated ? " (admin)" : " (not admin)") +
-            (paused ? " (paused)" : "") + " - " + map.Count + " app(s)";
+            (paused ? " (paused)" : "") + " - " + (newVersion != null ? "version " + newVersion + " available" : map.Count + " app(s)");
         tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;   // NotifyIcon limit
     }
 
@@ -457,13 +478,18 @@ partial class AutoLangSwitcherContext : ApplicationContext
             if (code != 0)
                 MessageBox.Show("Could not create the startup task (see the Log tab in Settings).", Title,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else if (!Startup.IsProtected(Application.ExecutablePath))
+                MessageBox.Show("AutoLangSwitcher will start with Windows, but without administrator rights, because this copy is not in " +
+                    "Program Files. Programs that run as administrator then keep their language, unless you choose " +
+                    "Restart as administrator in the tray menu.", Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         return Startup.IsEnabled;
     }
 
     // Blue keyboard with a green "restore" arrow badge. Drawn at the real tray size so it stays sharp
     // (shortcut: on net48 the app is not DPI-aware, so this is 16px and Windows scales it on high-DPI screens).
-    static Icon MakeIcon(bool caps)
+    // `update`: with a red dot in the top right corner, for "a new version is available".
+    static Icon MakeIcon(bool caps, bool update)
     {
         int size = SystemInformation.SmallIconSize.Width;
         using (Bitmap bmp = new Bitmap(size, size))
@@ -529,6 +555,17 @@ partial class AutoLangSwitcherContext : ApplicationContext
                         new PointF(end.X + cos * half, end.Y + sin * half),
                         new PointF(end.X - cos * half, end.Y - sin * half) });
             }
+            if (update)
+                using (Graphics g = Graphics.FromImage(bmp))
+                using (SolidBrush ring = new SolidBrush(Color.White))
+                using (SolidBrush red = new SolidBrush(Color.FromArgb(225, 30, 40)))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.ScaleTransform(size / 64f, size / 64f);
+                    g.FillEllipse(ring, 34, 0, 30, 30);
+                    g.FillEllipse(red, 37, 3, 24, 24);
+                }
             // One icon handle for the lifetime of the app; Windows frees it on exit.
             return Icon.FromHandle(bmp.GetHicon());
         }

@@ -4,9 +4,9 @@ name: macOS build
 
 on:
   push:
-    paths: ["macOS/**", ".github/workflows/macos-build.yml"]
+    paths: ["macOS/**", "docs/help-mac.html", ".github/workflows/macos-build.yml"]
   pull_request:
-    paths: ["macOS/**"]
+    paths: ["macOS/**", "docs/help-mac.html"]
 
 jobs:
   build:
@@ -30,9 +30,14 @@ jobs:
           cp AutoLangSwitcher Test.app/Contents/MacOS/
           cp Help/*.png Test.app/Contents/Resources/
           Test.app/Contents/MacOS/AutoLangSwitcher --screenshots shots
+          Test.app/Contents/MacOS/AutoLangSwitcher --help-page shots/help-mac.html
           ls -l shots
       - uses: actions/upload-artifact@v4
         with:
           name: help-screenshots
-          path: macOS/shots/*.png
+          path: macOS/shots/*
           if-no-files-found: error
+      - name: The site's Mac Help page is up to date
+        run: |
+          cmp macOS/shots/help-mac.html docs/help-mac.html ||
+            { echo "::error::Put help-mac.html from this run's help-screenshots artifact in docs/ and commit it"; exit 1; }
