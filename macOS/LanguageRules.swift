@@ -50,6 +50,10 @@ extension AppDelegate: NSMenuDelegate {
 
     // Apps tab: the menu for the selected apps. A right-click on an app that isn't selected selects just that one.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === appKeysMenu {
+            fillAppKeysMenu(menu)
+            return
+        }
         guard let table = [appsTable, sitesTable].compactMap({ $0 }).first(where: { $0.menu === menu }) else { return }
         menuTable = table
         let sites = table === sitesTable

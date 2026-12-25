@@ -8,7 +8,7 @@
     ["fr", "Français", '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002654" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/>'],
     ["es", "Español", '<path fill="#c60b1e" d="M0 0h30v20H0z"/><path fill="#ffc400" d="M0 5h30v10H0z"/>'],
     ["ru", "Русский", '<path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.7h30v6.7H0z"/><path fill="#d52b1e" d="M0 13.3h30V20H0z"/>'],
-    ["ar", "العربية", '<path fill="#00732f" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 6.7h30v6.7H0z"/><path fill="#000" d="M0 13.3h30V20H0z"/><path fill="#f00" d="M0 0h8v20H0z"/>']
+    ["ar", "العربية", '<path fill="#c1272d" d="M0 0h30v20H0z"/><path fill="none" stroke="#006233" stroke-width="1.1" d="m15 4.6 3.17 9.77-8.31-6.04h10.28l-8.31 6.04z"/>']
   ];
   var lang = new URLSearchParams(location.search).get("lang") || "";
   if (!LANGS.some(function (l) { return l[0] === lang; })) lang = "";
@@ -39,7 +39,7 @@
       if (to !== el.textContent) el.innerHTML = to;
       else if (/[a-z]{3}/.test(to)) { el.lang = "en"; el.dir = "ltr"; }
     });
-    document.querySelectorAll('a[href^="help.html"], a[href="./"]').forEach(function (a) {
+    document.querySelectorAll('a[href^="help"], a[href="./"]').forEach(function (a) {
       a.href = a.getAttribute("href") + "?lang=" + lang;
     });
   }

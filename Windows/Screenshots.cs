@@ -149,7 +149,8 @@ partial class AutoLangSwitcherContext
                 "[dir=rtl] .note, [dir=rtl] .warn { border-left: 0; border-right: 3px solid #1a5fb4; }\n" +
                 "@media (max-width: 560px) { .contents { columns: 1; } td { display: block; } td.k { width: auto; border: 0; padding-bottom: 0; } code { white-space: normal; } }\n</style>")
             .Replace("<h1>AutoLangSwitcher</h1>", "<p><a href='./'>&larr; Download page</a></p>\n<h1>AutoLangSwitcher Help</h1>\n" +
-                "<p class='note'>This is the <b>Help</b> tab of the Windows app. The Mac app has its own, in its menu bar menu.</p>")
+                "<p class='note'>This is the <b>Help</b> tab of the Windows app. The Mac app has its own, in its menu bar menu.</p>\n" +
+                "<p><a href='help-mac.html'>Help for the Mac app</a></p>")
             .Replace("<h2 id='how-to-use-it'>", contents + "</ul>\n\n<h2 id='how-to-use-it'>");
         File.WriteAllText(file, html + "\n", new UTF8Encoding(false));
     }

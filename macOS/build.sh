@@ -32,8 +32,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>CFBundleIdentifier</key>       <string>com.autolangswitcher.app</string>
     <key>CFBundleExecutable</key>       <string>AutoLangSwitcher</string>
     <key>CFBundlePackageType</key>      <string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.6.2</string>
-    <key>CFBundleVersion</key>          <string>20</string>
+    <key>CFBundleShortVersionString</key><string>1.6.3</string>
+    <key>CFBundleVersion</key>          <string>21</string>
     <key>LSMinimumSystemVersion</key>   <string>11.0</string>
     <key>LSUIElement</key>              <true/>
     <!-- "Fix Keyboard Language" in the Services menu of selected text (SelectionFix.swift) -->
