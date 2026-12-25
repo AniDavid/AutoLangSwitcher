@@ -45,6 +45,12 @@
   .tags .star a { display: block; padding: 4px 14px; color: inherit; text-decoration: none; border-radius: 999px; }
   .tags .star a:hover, .tags .star a:focus-visible { color: var(--text); background: rgba(227, 179, 65, 0.15); }
   .tags .star span[aria-hidden] { color: #d4a017; }
+  .tags .help { border-color: transparent; }
+  .tags .help a, .tags .help a:hover, .tags .help a:focus-visible { padding-inline: 20px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #1f6feb, #3b5bdb); }
+  .tags .help a:hover { filter: brightness(1.12); }
+  .tags .help a:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  .tags .help span[aria-hidden] { color: inherit; }
 
   .pick { text-align: center; font-weight: 600; margin: 0 0 14px; }
   .os { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
@@ -140,7 +146,7 @@
       <li>Fixes words typed on the wrong keyboard</li>
       <li>Free and open source</li>
       <li id="downloads" hidden></li>
-      <li class="star"><a href="help.html">Help</a></li>
+      <li class="star help"><a href="help.html"><span aria-hidden="true">?</span> <span data-t>Help</span></a></li>
       <li class="star"><a href="https://github.com/AniDavid/AutoLangSwitcher" target="_blank" rel="noopener"><span aria-hidden="true">&#9733;</span> <span data-t>Star on GitHub</span><span id="stars"></span></a></li>
     </ul>
   </header>
@@ -225,9 +231,23 @@
       }).catch(function () {});
     });
   });
+  // Asks GitHub, at most once an hour: it allows 60 requests an hour from one address, and every language is a new
+  // page. Refused or offline: the last answer, or null.
+  function github(url, headers) {
+    var old = null;
+    try { old = JSON.parse(localStorage.getItem(url)); } catch (e) {}
+    if (old && Date.now() - old.time < 3600000) return Promise.resolve(old.data);
+    return fetch(url, { headers: headers || {} })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (!data) return old && old.data;
+        try { localStorage.setItem(url, JSON.stringify({ time: Date.now(), data: data })); } catch (e) {}
+        return data;
+      });
+  }
   // The star count next to the Star button; the button works without it.
-  fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher")
-    .then(function (r) { return r.ok ? r.json() : null; })
+  github("https://api.github.com/repos/AniDavid/AutoLangSwitcher")
     .then(function (repo) {
       if (repo && typeof repo.stargazers_count === "number")
         document.getElementById("stars").textContent = " \u00b7 " + repo.stargazers_count.toLocaleString("en-US");
@@ -236,10 +256,9 @@
   // The releases from GitHub, with their notes as HTML (GitHub sanitizes it): the version next to the download
   // button, and the Version history. The page works without them.
   langReady.then(function () {
-    return fetch("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases?per_page=100",
-        { headers: { Accept: "application/vnd.github.html+json" } });
+    return github("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases?per_page=100",
+        { Accept: "application/vnd.github.html+json" });
   })
-    .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (list) {
       if (!list) return;
       list = list.filter(function (r) { return !r.draft && !r.prerelease; });
