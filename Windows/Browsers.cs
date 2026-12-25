@@ -161,11 +161,46 @@ static partial class Win32
         catch (Exception) { return false; }
     }
 
+    [StructLayout(LayoutKind.Sequential)] struct PROPERTYKEY { public Guid Set; public int Id; }
+    [StructLayout(LayoutKind.Sequential)] struct PROPVARIANT { public ushort Type, R1, R2, R3; public IntPtr Value, Rest; }
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PROPERTYKEY key);
+        void GetValue(ref PROPERTYKEY key, out PROPVARIANT value);
+    }
+    [DllImport("shell32.dll", PreserveSig = false)]
+    static extern void SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, out IPropertyStore store);
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PROPVARIANT value);
+
+    // Firefox gives its private windows their own taskbar id, "...;PrivateBrowsingAUMID", whatever its language.
+    public static bool IsFirefoxPrivate(IntPtr hwnd, string exe)
+    {
+        if (exe != "firefox.exe") return false;
+        try
+        {
+            Guid iid = typeof(IPropertyStore).GUID;
+            IPropertyStore store;
+            SHGetPropertyStoreForWindow(hwnd, ref iid, out store);
+            PROPERTYKEY key = new PROPERTYKEY();   // PKEY_AppUserModel_ID
+            key.Set = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+            key.Id = 5;
+            PROPVARIANT value;
+            store.GetValue(ref key, out value);
+            string id = value.Type == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(value.Value) : "";
+            PropVariantClear(ref value);
+            Marshal.ReleaseComObject(store);
+            return id.EndsWith(";PrivateBrowsingAUMID", StringComparison.Ordinal);
+        }
+        catch (Exception) { return false; }
+    }
+
     // A private window (InPrivate, Incognito, Private Browsing): nothing seen in it is saved. The title says so, and in
     // Chrome, Edge and Brave the profile button too. The others don't have that button: looking for it would search the whole page.
     public static bool IsPrivateWindow(IntPtr hwnd, string exe)
     {
-        if (Browsers.IsPrivateTitle(TitleOf(hwnd))) return true;
+        if (Browsers.IsPrivateTitle(TitleOf(hwnd)) || IsFirefoxPrivate(hwnd, exe)) return true;
         if (exe != "chrome.exe" && exe != "msedge.exe" && exe != "brave.exe") return false;
         try
         {

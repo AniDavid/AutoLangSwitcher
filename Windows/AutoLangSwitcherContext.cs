@@ -275,7 +275,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
                 if (title != curTitle)
                 {
                     // Null: websites were just turned on, so this window wasn't looked at yet.
-                    if (!curPrivate) curPrivate = curTitle == null ? Win32.IsPrivateWindow(curHwnd, curApp) : Browsers.IsPrivateTitle(title);
+                    if (!curPrivate) curPrivate = curTitle == null ? Win32.IsPrivateWindow(curHwnd, curApp) :
+                        Browsers.IsPrivateTitle(title) || Win32.IsFirefoxPrivate(curHwnd, curApp);
                     curTitle = title;
                     curSite = SiteKey(curHwnd, curApp);
                 }
