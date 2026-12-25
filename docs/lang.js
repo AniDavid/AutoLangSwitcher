@@ -1,10 +1,12 @@
-// The language of the page: ?lang=he, ru or ar (English without it), chosen with the flags at the top.
+// The language of the page: ?lang=he, ru, ar, fr or es (English without it), chosen with the flags at the top.
 // lang/<code>.json maps each English piece of text to its translation (as HTML). A piece that isn't there, for
 // example because the English changed, stays in English. Version numbers are {v} in both, so they can change freely.
 (function () {
   var LANGS = [
     ["", "English", '<path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="m0 0 30 20M30 0 0 20"/><path stroke="#c8102e" stroke-width="1.6" d="m0 0 30 20M30 0 0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/>'],
     ["he", "עברית", '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#0038b8" d="M0 2h30v3H0zM0 15h30v3H0z"/><path fill="none" stroke="#0038b8" stroke-width=".9" d="m15 6.2 3.3 5.7h-6.6zM15 13.8l3.3-5.7h-6.6z"/>'],
+    ["fr", "Français", '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002654" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/>'],
+    ["es", "Español", '<path fill="#c60b1e" d="M0 0h30v20H0z"/><path fill="#ffc400" d="M0 5h30v10H0z"/>'],
     ["ru", "Русский", '<path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.7h30v6.7H0z"/><path fill="#d52b1e" d="M0 13.3h30V20H0z"/>'],
     ["ar", "العربية", '<path fill="#00732f" d="M0 0h30v7H0z"/><path fill="#fff" d="M0 6.7h30v6.7H0z"/><path fill="#000" d="M0 13.3h30V20H0z"/><path fill="#f00" d="M0 0h8v20H0z"/>']
   ];
@@ -13,7 +15,7 @@
   var root = document.documentElement, texts = {};
   if (lang) {
     root.lang = lang;
-    root.dir = lang === "ru" ? "ltr" : "rtl";
+    root.dir = lang === "he" || lang === "ar" ? "rtl" : "ltr";
     root.style.visibility = "hidden";   // no flash of English
   }
 
@@ -61,11 +63,18 @@
       nav.appendChild(a);
     });
     document.body.insertBefore(nav, document.body.firstChild);
+    if (lang) {
+      var note = document.createElement("p");
+      note.className = "ai-note";
+      note.innerHTML = T("Sorry in advance: this translation was written by AI and may contain mistakes. Found one? Please tell us.");
+      nav.after(note);
+    }
     var css = document.createElement("style");
     css.textContent = ".langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 14px 8px 0; font-size: 0.9rem; }" +
       ".langs a { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; color: inherit; text-decoration: none; }" +
       ".langs a:hover, .langs a[aria-current] { border-color: #8a94a6; }" +
       ".langs svg { width: 24px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.45); }" +
+      ".ai-note { text-align: center; font-size: 0.85rem; opacity: 0.8; max-width: 620px; margin: 10px auto 0; padding: 0 12px; }" +
       "code, kbd, .cmd { direction: ltr; unicode-bidi: isolate; } [dir=rtl] b, [dir=rtl] strong, [data-t] { unicode-bidi: plaintext; } #stars { unicode-bidi: isolate; }";
     document.head.appendChild(css);
     root.style.visibility = "";
