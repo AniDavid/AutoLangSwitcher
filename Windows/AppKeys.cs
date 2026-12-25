@@ -255,9 +255,47 @@ partial class AutoLangSwitcherContext
         return menu;
     }
 
+    // The apps matching what was typed in a search box, best first: names starting with it, then names with a word
+    // starting with it, then the rest (anywhere in the name, the exe name or the Store id). All of `typed` are tried:
+    // the text as it is, and as it comes out on the other keyboards.
+    static List<AppItem> MatchApps(List<AppItem> apps, List<string> typed)
+    {
+        List<AppItem>[] ranks = { new List<AppItem>(), new List<AppItem>(), new List<AppItem>() };
+        foreach (AppItem app in apps)
+        {
+            string other = app.Exe != "" ? Path.GetFileName(app.Exe) : app.Id.Split('_')[0];
+            int best = 3;
+            foreach (string t in typed)
+            {
+                int at = app.Name.IndexOf(t, StringComparison.CurrentCultureIgnoreCase);
+                if (at == 0) best = 0;
+                else if (app.Name.IndexOf(" " + t, StringComparison.CurrentCultureIgnoreCase) >= 0) best = Math.Min(best, 1);
+                else if (at > 0 || other.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0) best = Math.Min(best, 2);
+            }
+            if (best < 3) ranks[best].Add(app);
+        }
+        ranks[0].AddRange(ranks[1]);
+        ranks[0].AddRange(ranks[2]);
+        return ranks[0];
+    }
+
+    static List<string> OnAllKeyboards(string text)
+    {
+        List<string> all = new List<string>();
+        all.Add(text);
+        foreach (IntPtr hkl in Win32.Layouts())
+        {
+            string t = TypedOn(text, InputLanguage.CurrentInputLanguage.Handle, hkl);
+            if (!string.IsNullOrEmpty(t) && !all.Contains(t)) all.Add(t);
+        }
+        return all;
+    }
+
+    // Each key has a search box; one list, shown under the box in use, has the apps that match.
     // `fill` reads the Start menu, which takes a moment, so it runs when the tab is shown.
     TabPage MakeAppKeysTab(out Action fill)
     {
+        const string nothing = "(nothing)", none = "(no app found)";
         TableLayoutPanel rows = new TableLayoutPanel();
         rows.Dock = DockStyle.Fill;
         rows.AutoScroll = true;
@@ -268,30 +306,66 @@ partial class AutoLangSwitcherContext
         note.MaximumSize = new Size(540, 0);
         note.Margin = new Padding(3, 3, 3, 10);
         note.Text = "Hold a key for half a second to open its app, or bring it to the front if it is already open. " +
-            "A quick press works as usual.";
+            "A quick press works as usual. Click a box and type part of the app's name; empty the box to clear the key.";
         rows.Controls.Add(note, 0, 0);
         rows.SetColumnSpan(note, 4);
-        ComboBox[] boxes = new ComboBox[appKeys.Length];
-        bool filling = false;
-        Action show = delegate
+        TabPage tab = MakeTab("App keys", rows, null);
+        ListBox list = new ListBox();
+        list.Visible = false;
+        list.AccessibleName = "Matching apps";
+        tab.Controls.Add(list);
+        list.BringToFront();
+
+        TextBox[] boxes = new TextBox[appKeys.Length];
+        int active = 0;         // the box the list belongs to
+        bool setting = false;   // the text is being set by the code, not typed
+        Action<int> reset = delegate(int i)
         {
-            filling = true;
-            for (int i = 0; i < boxes.Length; i++)
-            {
-                AppItem now = appKeys[i];
-                boxes[i].BeginUpdate();
-                boxes[i].Items.Clear();
-                boxes[i].Items.Add("(nothing)");
-                if (startMenuApps != null) boxes[i].Items.AddRange(startMenuApps.ToArray());
-                int at = 0;
-                for (int n = 1; now != null && n < boxes[i].Items.Count; n++)
-                    if (((AppItem)boxes[i].Items[n]).Id == now.Id) at = n;
-                if (now != null && at == 0) at = boxes[i].Items.Add(now);   // not in the Start menu (any more)
-                boxes[i].SelectedIndex = at;
-                boxes[i].EndUpdate();
-            }
-            filling = false;
+            setting = true;
+            boxes[i].Text = appKeys[i] == null ? "" : appKeys[i].Name;
+            setting = false;
+            if (active == i) list.Visible = false;
         };
+        // The list for a box: every app, or those matching `typed`.
+        Action<int, string> open = delegate(int i, string typed)
+        {
+            if (startMenuApps == null) return;
+            active = i;
+            list.BeginUpdate();
+            list.Items.Clear();
+            if (typed == "") list.Items.Add(nothing);
+            list.Items.AddRange((typed == "" ? startMenuApps : MatchApps(startMenuApps, OnAllKeyboards(typed))).ToArray());
+            if (list.Items.Count == 0) list.Items.Add(none);
+            list.EndUpdate();
+            list.SelectedIndex = 0;
+            if (typed == "" && appKeys[i] != null)
+                for (int n = 1; n < list.Items.Count; n++)
+                    if (((AppItem)list.Items[n]).Id == appKeys[i].Id) list.SelectedIndex = n;
+            Point at = tab.PointToClient(boxes[i].PointToScreen(new Point(-2, boxes[i].Height)));
+            int width = boxes[i].Width * 5 / 4;
+            int room = tab.ClientSize.Height - at.Y - 4;
+            list.SetBounds(Math.Min(at.X, tab.ClientSize.Width - width - 4), at.Y, width,
+                Math.Min(room, list.ItemHeight * Math.Min(list.Items.Count, 14) + 6));
+            list.Visible = true;
+        };
+        Action choose = delegate
+        {
+            object item = list.SelectedItem;
+            if (!list.Visible || item == null || item.Equals(none)) return;
+            SetAppKey(active, item as AppItem);   // null for (nothing)
+            reset(active);
+            boxes[active].Focus();
+            boxes[active].SelectAll();
+        };
+        // Left the box without choosing: an emptied box clears the key, anything else goes back to what it was.
+        Action<int> leave = delegate(int i)
+        {
+            if (boxes[i].Text.Trim() == "" && appKeys[i] != null) SetAppKey(i, null);
+            reset(i);
+        };
+        list.MouseClick += delegate(object sender, MouseEventArgs e) { if (list.IndexFromPoint(e.Location) >= 0) choose(); };
+        list.Leave += delegate { if (!boxes[active].Focused) leave(active); };
+
         for (int i = 0; i < boxes.Length; i++)
         {
             int key = i;
@@ -299,29 +373,41 @@ partial class AutoLangSwitcherContext
             label.Text = "F" + (i + 1);
             label.AutoSize = true;
             label.Margin = new Padding(i < 6 ? 3 : 16, 6, 3, 0);
-            ComboBox box = new ComboBox();
-            box.DropDownStyle = ComboBoxStyle.DropDownList;
+            TextBox box = new TextBox();
             box.Width = 220;
-            box.DropDownWidth = 320;
-            box.MaxDropDownItems = 20;
             box.AccessibleName = "App for F" + (i + 1);
-            box.SelectedIndexChanged += delegate { if (!filling) SetAppKey(key, box.SelectedItem as AppItem); };
-            // Scrolling the tab with the wheel must not change the key under the mouse.
-            box.MouseWheel += delegate(object sender, MouseEventArgs e) { if (!box.DroppedDown) ((HandledMouseEventArgs)e).Handled = true; };
+            box.HandleCreated += delegate { Win32.SetCue(box, "type to search"); };
+            box.Click += delegate { if (!list.Visible || active != key) { box.SelectAll(); open(key, ""); } };
+            box.TextChanged += delegate { if (!setting) open(key, box.Text.Trim()); };
+            box.KeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                bool shown = list.Visible && active == key;
+                if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)
+                {
+                    int to = list.SelectedIndex + (e.KeyCode == Keys.Down ? 1 : -1);
+                    if (!shown) open(key, "");
+                    else if (to >= 0 && to < list.Items.Count) list.SelectedIndex = to;
+                }
+                else if (e.KeyCode == Keys.Enter && shown) choose();
+                else if (e.KeyCode == Keys.Escape && shown) { reset(key); box.SelectAll(); }
+                else return;
+                e.Handled = e.SuppressKeyPress = true;
+            };
+            // After the focus has moved, to tell a click in the list from leaving.
+            box.Leave += delegate { if (tab.IsHandleCreated) tab.BeginInvoke((Action)delegate { if (!list.Focused && !box.IsDisposed) leave(key); }); };
             boxes[i] = box;
             rows.Controls.Add(label, i / 6 * 2, i % 6 + 1);
             rows.Controls.Add(box, i / 6 * 2 + 1, i % 6 + 1);
+            reset(i);
         }
-        show();
         fill = delegate
         {
             Cursor.Current = Cursors.WaitCursor;
             try { startMenuApps = ReadStartMenuApps(); }
             catch (Exception ex) { Log("app keys: reading the Start menu failed: " + ex.Message); }
             Cursor.Current = Cursors.Default;
-            show();
         };
-        return MakeTab("App keys", rows, null);
+        return tab;
     }
 
     static void AppKeysSelfTest(Action<bool, string> check)
@@ -345,6 +431,13 @@ partial class AutoLangSwitcherContext
         ParseAppKeys(AppKeysText(keys) + "F13 = x | | x\r\njunk\r\nF2 =\r\n", back);
         check(back[0].Id == "a_b!App" && back[0].Exe == "" && back[0].Name == "Chat = x | y" && back[11].Exe == @"C:\N\n.exe" && back[1] == null,
             "app keys: saved and read back");
+        List<AppItem> apps = new List<AppItem>();
+        apps.Add(new AppItem { Id = "x", Exe = @"C:\O\WINWORD.EXE", Name = "Letters" });
+        apps.Add(new AppItem { Id = "y", Name = "New Whiteboard" });
+        apps.Add(new AppItem { Id = "z_1!App", Name = "WhatsApp" });
+        List<AppItem> w = MatchApps(apps, new List<string> { "w" }), wrong = MatchApps(apps, new List<string> { "'v", "WH" });
+        check(w.Count == 3 && w[0].Name == "WhatsApp" && w[1].Name == "New Whiteboard" && w[2].Name == "Letters" && wrong.Count == 2 &&
+            MatchApps(apps, new List<string> { "qq" }).Count == 0, "app keys: search finds apps by any part of the name, best first");
     }
 }
 
@@ -357,9 +450,16 @@ static partial class Win32
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr wParam, string lParam);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     static extern int GetApplicationUserModelId(IntPtr process, ref uint length, StringBuilder id);
+
+    // Gray text shown while a text box is empty.
+    public static void SetCue(TextBox box, string text)
+    {
+        SendMessage(box.Handle, 0x1501 /* EM_SETCUEBANNER */, (IntPtr)1, text);
+    }
 
     // The app's frontmost window, or zero. Desktop apps are known by their exe, Store apps by their id.
     public static IntPtr FindAppWindow(string id, string exe)

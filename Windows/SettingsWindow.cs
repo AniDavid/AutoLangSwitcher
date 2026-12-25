@@ -777,7 +777,7 @@ to notice a held <kbd>F</kbd> key).</div>
 <h2>App keys</h2>
 <p class='lead'>Optional: no key is set until you choose one on the App keys tab.</p>
 <p>Hold one of <kbd>F1</kbd> to <kbd>F12</kbd> for half a second to open an app. If it is already open, it comes to the front.
-Choose the apps on the <b>App keys</b> tab; the list has the apps in your Start menu. <b>App keys</b> in the tray menu shows the keys you set.</p>
+Choose the apps on the <b>App keys</b> tab; click a box and type any part of the name (on either keyboard language), or pick from the list. Empty the box to clear the key. <b>App keys</b> in the tray menu shows the keys you set.</p>
 <ul>
 <li>A <b>quick press</b> works as usual: <kbd>F5</kbd> still refreshes. When you hold the key, only the app opens.</li>
 <li>On a key you set, the quick press reaches the program when you let go of the key, and holding it no longer repeats it.</li>
