@@ -784,7 +784,8 @@ Choose the apps on the <b>App keys</b> tab; click a box and type any part of the
 <li>Keys you didn't set, and combinations like <kbd>Alt</kbd>+<kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>F5</kbd>, are never touched.</li>
 <li>On many laptops the top row changes the volume and brightness. There, hold <kbd>Fn</kbd> too, or turn on Fn Lock
 (often <kbd>Fn</kbd>+<kbd>Esc</kbd>).</li>
-<li><b>Pause</b> in the tray menu pauses the app keys too.</li>
+<li><b>Pause</b> in the tray menu pauses the app keys too. To turn them off for good, untick <b>Open apps by holding F1 to F12</b> on the
+<b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
 </ul>
 
 <h2>How it works</h2>

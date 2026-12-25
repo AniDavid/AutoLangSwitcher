@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 // App keys: hold one of F1 to F12 to open an app (or bring it to the front). A quick press works as usual: the key is
 // kept back while it is down, and sent on when it is released early. Only keys the user has set are touched, and the
@@ -25,6 +26,7 @@ partial class AutoLangSwitcherContext
         public override string ToString() { return Name; }   // what the dropdowns show
     }
 
+    bool appKeysOn = true;                          // the tick box on the App keys tab
     readonly AppItem[] appKeys = new AppItem[12];   // F1 to F12, null when not set
     List<AppItem> startMenuApps;                    // read when the App keys tab is first shown
     readonly HoldKey holdKey = new HoldKey();
@@ -42,8 +44,27 @@ partial class AutoLangSwitcherContext
             uint vk = holdKey.Held();
             if (vk != 0) OpenApp(appKeys[vk - VK_F1], "F" + (vk - VK_F1 + 1) + " held");
         };
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                if (k != null) appKeysOn = Convert.ToInt32(k.GetValue("AppKeys", 1)) == 1;
+        }
+        catch (Exception ex) { Log("could not read the app keys setting: " + ex.Message); }
         try { if (File.Exists(AppKeysFile)) ParseAppKeys(File.ReadAllText(AppKeysFile, Encoding.UTF8), appKeys); }
         catch (Exception ex) { Log("could not read the app keys: " + ex.Message); }
+        HookAppKeys();
+    }
+
+    // Off: no key is touched, and the chosen apps are kept for when it is turned back on.
+    void SetAppKeysOn(bool on)
+    {
+        appKeysOn = on;
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                k.SetValue("AppKeys", on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception ex) { Log("could not save the app keys setting: " + ex.Message); }
         HookAppKeys();
     }
 
@@ -87,7 +108,7 @@ partial class AutoLangSwitcherContext
     // ---------------------------------------------------------------- The keyboard
     void HookAppKeys()
     {
-        bool any = Array.Exists(appKeys, delegate(AppItem a) { return a != null; });
+        bool any = appKeysOn && Array.Exists(appKeys, delegate(AppItem a) { return a != null; });
         if (any == (appKeyHook != IntPtr.Zero)) return;
         if (!any) { StopAppKeys(); return; }
         appKeyProc = OnAppKeyHook;
@@ -244,6 +265,7 @@ partial class AutoLangSwitcherContext
                 if (appKeys[i] == null) continue;
                 AppItem app = appKeys[i];
                 ToolStripMenuItem item = new ToolStripMenuItem(app.Name.Replace("&", "&&"), null, delegate { OpenApp(app, "tray menu"); });
+                item.Enabled = appKeysOn;
                 item.ShortcutKeyDisplayString = "F" + (i + 1);   // only shown, not a shortcut
                 menu.DropDownItems.Add(item);
             }
@@ -301,13 +323,19 @@ partial class AutoLangSwitcherContext
         rows.AutoScroll = true;
         rows.ColumnCount = 4;   // F1 to F6, and F7 to F12 beside them, so all fit without scrolling
         for (int c = 0; c < 4; c++) rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        CheckBox onBox = new CheckBox();
+        onBox.Text = "Open apps by holding F1 to F12";
+        onBox.AutoSize = true;
+        onBox.Checked = appKeysOn;
+        rows.Controls.Add(onBox, 0, 0);
+        rows.SetColumnSpan(onBox, 4);
         Label note = new Label();
         note.AutoSize = true;
         note.MaximumSize = new Size(540, 0);
         note.Margin = new Padding(3, 3, 3, 10);
         note.Text = "Hold a key for half a second to open its app, or bring it to the front if it is already open. " +
             "A quick press works as usual. Click a box and type part of the app's name; empty the box to clear the key.";
-        rows.Controls.Add(note, 0, 0);
+        rows.Controls.Add(note, 0, 1);
         rows.SetColumnSpan(note, 4);
         TabPage tab = MakeTab("App keys", rows, null);
         ListBox list = new ListBox();
@@ -395,11 +423,17 @@ partial class AutoLangSwitcherContext
             };
             // After the focus has moved, to tell a click in the list from leaving.
             box.Leave += delegate { if (tab.IsHandleCreated) tab.BeginInvoke((Action)delegate { if (!list.Focused && !box.IsDisposed) leave(key); }); };
+            box.Enabled = appKeysOn;
             boxes[i] = box;
-            rows.Controls.Add(label, i / 6 * 2, i % 6 + 1);
-            rows.Controls.Add(box, i / 6 * 2 + 1, i % 6 + 1);
+            rows.Controls.Add(label, i / 6 * 2, i % 6 + 2);
+            rows.Controls.Add(box, i / 6 * 2 + 1, i % 6 + 2);
             reset(i);
         }
+        onBox.CheckedChanged += delegate
+        {
+            SetAppKeysOn(onBox.Checked);
+            foreach (TextBox box in boxes) box.Enabled = onBox.Checked;
+        };
         fill = delegate
         {
             Cursor.Current = Cursors.WaitCursor;

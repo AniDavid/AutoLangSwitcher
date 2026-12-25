@@ -75,7 +75,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | **What's new** | What changed in this version, and the history of earlier versions. |
 | **Help** | A short user manual and how AutoLangSwitcher works. |
 
-**App keys** (Windows, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab. Other keys, and combinations like Alt+F4, are never touched.
+**App keys** (Windows, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 
