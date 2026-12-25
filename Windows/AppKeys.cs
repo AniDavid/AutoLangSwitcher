@@ -261,17 +261,16 @@ partial class AutoLangSwitcherContext
         TableLayoutPanel rows = new TableLayoutPanel();
         rows.Dock = DockStyle.Fill;
         rows.AutoScroll = true;
-        rows.ColumnCount = 2;
-        rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        rows.ColumnCount = 4;   // F1 to F6, and F7 to F12 beside them, so all fit without scrolling
+        for (int c = 0; c < 4; c++) rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         Label note = new Label();
         note.AutoSize = true;
-        note.MaximumSize = new Size(560, 0);
+        note.MaximumSize = new Size(540, 0);
         note.Margin = new Padding(3, 3, 3, 10);
         note.Text = "Hold a key for half a second to open its app, or bring it to the front if it is already open. " +
             "A quick press works as usual.";
         rows.Controls.Add(note, 0, 0);
-        rows.SetColumnSpan(note, 2);
+        rows.SetColumnSpan(note, 4);
         ComboBox[] boxes = new ComboBox[appKeys.Length];
         bool filling = false;
         Action show = delegate
@@ -299,18 +298,19 @@ partial class AutoLangSwitcherContext
             Label label = new Label();
             label.Text = "F" + (i + 1);
             label.AutoSize = true;
-            label.Margin = new Padding(3, 6, 8, 0);
+            label.Margin = new Padding(i < 6 ? 3 : 16, 6, 3, 0);
             ComboBox box = new ComboBox();
             box.DropDownStyle = ComboBoxStyle.DropDownList;
-            box.Width = 300;
+            box.Width = 220;
+            box.DropDownWidth = 320;
             box.MaxDropDownItems = 20;
             box.AccessibleName = "App for F" + (i + 1);
             box.SelectedIndexChanged += delegate { if (!filling) SetAppKey(key, box.SelectedItem as AppItem); };
             // Scrolling the tab with the wheel must not change the key under the mouse.
             box.MouseWheel += delegate(object sender, MouseEventArgs e) { if (!box.DroppedDown) ((HandledMouseEventArgs)e).Handled = true; };
             boxes[i] = box;
-            rows.Controls.Add(label, 0, i + 1);
-            rows.Controls.Add(box, 1, i + 1);
+            rows.Controls.Add(label, i / 6 * 2, i % 6 + 1);
+            rows.Controls.Add(box, i / 6 * 2 + 1, i % 6 + 1);
         }
         show();
         fill = delegate
