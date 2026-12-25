@@ -54,7 +54,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     bool dirty = false;
     bool paused = false;
     bool capsOn = false;
-    readonly Icon normalIcon = MakeIcon(false), capsIcon = MakeIcon(true);
+    Icon normalIcon = MakeIcon(false, false), capsIcon = MakeIcon(true, false);   // replaced by ShowUpdateBadge
 
     public AutoLangSwitcherContext(bool welcome)
     {
@@ -419,7 +419,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     void UpdateTooltip()
     {
         string t = (capsOn ? "CAPS LOCK ON - " : "") + Title +(Elevation.IsElevated ? " (admin)" : " (not admin)") +
-            (paused ? " (paused)" : "") + " - " + map.Count + " app(s)";
+            (paused ? " (paused)" : "") + " - " + (newVersion != null ? "version " + newVersion + " available" : map.Count + " app(s)");
         tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;   // NotifyIcon limit
     }
 
@@ -466,7 +466,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
     // Blue keyboard with a green "restore" arrow badge. Drawn at the real tray size so it stays sharp
     // (shortcut: on net48 the app is not DPI-aware, so this is 16px and Windows scales it on high-DPI screens).
-    static Icon MakeIcon(bool caps)
+    // `update`: with a red dot in the top right corner, for "a new version is available".
+    static Icon MakeIcon(bool caps, bool update)
     {
         int size = SystemInformation.SmallIconSize.Width;
         using (Bitmap bmp = new Bitmap(size, size))
@@ -532,6 +533,17 @@ partial class AutoLangSwitcherContext : ApplicationContext
                         new PointF(end.X + cos * half, end.Y + sin * half),
                         new PointF(end.X - cos * half, end.Y - sin * half) });
             }
+            if (update)
+                using (Graphics g = Graphics.FromImage(bmp))
+                using (SolidBrush ring = new SolidBrush(Color.White))
+                using (SolidBrush red = new SolidBrush(Color.FromArgb(225, 30, 40)))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.ScaleTransform(size / 64f, size / 64f);
+                    g.FillEllipse(ring, 34, 0, 30, 30);
+                    g.FillEllipse(red, 37, 3, 24, 24);
+                }
             // One icon handle for the lifetime of the app; Windows frees it on exit.
             return Icon.FromHandle(bmp.GetHicon());
         }

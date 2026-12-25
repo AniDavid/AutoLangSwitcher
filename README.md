@@ -55,7 +55,7 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 | **Help** | Opens the Settings window on the **Help** tab: a user manual with pictures. |
 | **Pause** | Temporarily stops switching languages (and the app keys). |
 | **App keys** | The F keys you set to open apps. Click one to open its app, or **Change...** to choose apps. |
-| **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
+| **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the tray icon gets a red dot and the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
 

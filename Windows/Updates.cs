@@ -121,6 +121,7 @@ partial class AutoLangSwitcherContext
             newVersion = t.Result;
             bool winget = CanWingetUpgrade();
             updateItem.Text = (winget ? "Install version " : "Download version ") + newVersion + "...";
+            ShowUpdateBadge();
             Log("update check: version " + newVersion + " is available");
             if (manual)
             {
@@ -137,6 +138,16 @@ partial class AutoLangSwitcherContext
                     (winget ? "install" : "download") + " it.", ToolTipIcon.Info);
             }
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // A red dot on the tray icon and next to the menu item. It stays until the new version is installed.
+    void ShowUpdateBadge()
+    {
+        normalIcon = MakeIcon(false, true);
+        capsIcon = MakeIcon(true, true);
+        tray.Icon = capsOn ? capsIcon : normalIcon;
+        updateItem.Image = normalIcon.ToBitmap();
+        UpdateTooltip();
     }
 
     static string FetchLatestVersion()

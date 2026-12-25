@@ -807,7 +807,8 @@ keep their language: use <b>Restart as administrator</b> on the General tab.</p>
 <li><b>Pause</b> it from the tray menu to switch languages by hand for a while.</li>
 <li>While Caps Lock is on, the tray keyboard turns orange and shows a capital <b>A</b>, and a small orange <b>A</b> appears under the text cursor. In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window instead. To hide that one, untick <b>Show an orange A next to the text cursor</b> on the <b>General</b> tab.</li>
 <li><b>Check for updates...</b> in the tray menu asks GitHub for the latest version. It also checks once a day by itself, unless you untick
-that on the General tab. Only the version number is fetched; nothing is sent. When there is a newer version, the item becomes
+that on the General tab. Only the version number is fetched; nothing is sent. When there is a newer version, the tray icon gets a
+<b>red dot</b> until you update, and the item becomes
 <b>Install version...</b>: it upgrades with winget and starts AutoLangSwitcher again (a copy built with build.bat opens the download page instead).</li>
 </ul>
 </body></html>";

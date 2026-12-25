@@ -18,6 +18,7 @@ li { margin: 3px 0; }
 <div class='latest'><ul>
 <li><b>App keys:</b> hold one of F1 to F12 for half a second to open an app, or bring it to the front if it is already open. A quick
 press works as usual. Choose the apps on the new <b>App keys</b> tab; <b>App keys</b> in the tray menu lists them.</li>
+<li><b>New version badge:</b> when a newer version is available, the tray icon gets a red dot until you update.</li>
 <li>The Settings window shows the keyboard icon on its taskbar button, and so does the Start menu.</li>
 </ul></div>
 
