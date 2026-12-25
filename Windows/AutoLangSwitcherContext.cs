@@ -101,6 +101,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
 
         OnForeground(Win32.GetForegroundWindow());
         LoadSmartSettings();
+        LoadAppKeys();
         StartUpdateChecks();
 
         if (firstRun || welcome)
@@ -127,6 +128,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Help", null, delegate { ShowHelp(); }));
         pauseItem = new ToolStripMenuItem("Pause", null, delegate { SetPaused(!paused); });
         menu.Items.Add(pauseItem);
+        menu.Items.Add(AppKeysMenu());
         menu.Items.Add(new ToolStripSeparator());
         updateItem = new ToolStripMenuItem("Check for updates...", null, delegate { UpdateMenuClicked(); });
         menu.Items.Add(updateItem);
@@ -139,6 +141,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
     {
         if (hook != IntPtr.Zero) Win32.UnhookWinEvent(hook);
         StopSmart();
+        StopAppKeys();
         pollTimer.Stop();
         saveTimer.Stop();
         updateTimer.Stop();

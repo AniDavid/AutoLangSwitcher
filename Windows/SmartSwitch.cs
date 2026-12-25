@@ -938,6 +938,7 @@ partial class AutoLangSwitcherContext
         RuleSelfTest(check);
         Browsers.SelfTest(check);
         WelcomeSelfTest(check);
+        AppKeysSelfTest(check);
 
         IntPtr en = FindLayout("en"), he = FindLayout("he");
         if (en == IntPtr.Zero || he == IntPtr.Zero)

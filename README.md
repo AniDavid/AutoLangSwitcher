@@ -53,7 +53,8 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 |---|---|
 | **Settings...** | Opens the Settings window (double-clicking the icon does the same). |
 | **Help** | Opens the Settings window on the **Help** tab: a user manual with pictures. |
-| **Pause** | Temporarily stops switching languages. |
+| **Pause** | Temporarily stops switching languages (and the app keys). |
+| **App keys** | The F keys you set to open apps. Click one to open its app, or **Change...** to choose apps. |
 | **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Exit** | Closes AutoLangSwitcher. |
@@ -68,10 +69,13 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, the Caps Lock badge at the text cursor, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
 | **Smart switch off** | The programs where Smart Keyboard Auto Switch stays off, one exe name per line. Code editors and terminals are on it to start with. |
 | **Words** | **My words**: slang, names and other real words the dictionary doesn't know, in any of your languages (one list, each word in its own letters), so they are left alone and fixed when typed on the wrong keyboard. Below it, **Never change these words**: words to leave exactly as typed. |
+| **App keys** | The app each of F1 to F12 opens when you hold it. |
 | **Settings file** | The saved list, exactly as stored on disk. |
 | **Log** | What AutoLangSwitcher has been doing. Useful if something doesn't work: **Copy all** and paste it into an issue. |
 | **What's new** | What changed in this version, and the history of earlier versions. |
 | **Help** | A short user manual and how AutoLangSwitcher works. |
+
+**App keys** (Windows, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab. Other keys, and combinations like Alt+F4, are never touched.
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 

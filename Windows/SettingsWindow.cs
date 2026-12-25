@@ -15,11 +15,13 @@ partial class AutoLangSwitcherContext
     TabControl settingsTabs;
 
     // Tray menu > Help: the Settings window, on the Help tab.
-    void ShowHelp()
+    void ShowHelp() { ShowSettingsTab("Help"); }
+
+    void ShowSettingsTab(string name)
     {
         ShowSettings();
         foreach (TabPage page in settingsTabs.TabPages)
-            if (page.Text == "Help") settingsTabs.SelectedTab = page;
+            if (page.Text == name) settingsTabs.SelectedTab = page;
     }
 
     // Apps tab: the menu for the selected programs (right-click, double-click, or the menu key).
@@ -569,13 +571,16 @@ partial class AutoLangSwitcherContext
         TabPage newTab = MakeTab("What's new", MakePage(WhatsNewHtml), null);
 
         TabPage wordsTab = MakeTab("Words", wordLists, null);
-        tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, fileTab, logTab, newTab, helpTab });
+        Action fillKeys;
+        TabPage keysTab = MakeAppKeysTab(out fillKeys);
+        tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, keysTab, fileTab, logTab, newTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
         tabs.SelectedIndexChanged += delegate
         {
             if (tabs.SelectedTab == appsTab) fillApps();
             else if (tabs.SelectedTab == sitesTab) fillSites();
             else if (tabs.SelectedTab == offTab) offBox.Text = OffAppsText();
+            else if (tabs.SelectedTab == keysTab) fillKeys();
             else if (tabs.SelectedTab == fileTab) fillFile();
             else if (tabs.SelectedTab == logTab) fillLog();
         };
@@ -644,7 +649,8 @@ see <b>Websites in browsers</b> below.</div>
 <h2>The tray menu</h2>
 {IMG:tray}
 <p>Right-click the keyboard icon in the tray (next to the clock): <b>Settings...</b> opens this window (double-clicking the icon does too),
-<b>Help</b> opens it on this page, <b>Pause</b> stops switching for a while, and <b>Check for updates...</b> looks for a newer version.</p>
+<b>Help</b> opens it on this page, <b>Pause</b> stops switching for a while, <b>App keys</b> lists the keys
+you set to open apps (click one to open its app), and <b>Check for updates...</b> looks for a newer version.</p>
 
 <h2>The tabs</h2>
 {IMG:apps}
@@ -661,6 +667,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 <table>
 <tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
+<tr><td class='k'>App keys</td><td>The app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
 <tr><td class='k'>Log</td><td>What it has been doing:
 <span class='blue'>blue</span> switches you made, <span class='green'>green</span> switches it made,
@@ -764,7 +771,21 @@ where keys can be commands and auto-complete changes the text. Change that on th
 {IMG:words}
 <div class='note'><b>Privacy:</b> to do this it has to read your typing. The letters of the current word stay in memory only until you finish it:
 nothing is logged or sent, and only the never-change list and My words are saved. Password boxes are skipped where Windows can tell they are
-password boxes. While the feature is off, your typing isn't read at all.</div>
+password boxes. While the feature is off, your typing isn't read at all (with <b>App keys</b> set, only which key is pressed is looked at,
+to notice a held <kbd>F</kbd> key).</div>
+
+<h2>App keys</h2>
+<p class='lead'>Optional: no key is set until you choose one on the App keys tab.</p>
+<p>Hold one of <kbd>F1</kbd> to <kbd>F12</kbd> for half a second to open an app. If it is already open, it comes to the front.
+Choose the apps on the <b>App keys</b> tab; the list has the apps in your Start menu. <b>App keys</b> in the tray menu shows the keys you set.</p>
+<ul>
+<li>A <b>quick press</b> works as usual: <kbd>F5</kbd> still refreshes. When you hold the key, only the app opens.</li>
+<li>On a key you set, the quick press reaches the program when you let go of the key, and holding it no longer repeats it.</li>
+<li>Keys you didn't set, and combinations like <kbd>Alt</kbd>+<kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>F5</kbd>, are never touched.</li>
+<li>On many laptops the top row changes the volume and brightness. There, hold <kbd>Fn</kbd> too, or turn on Fn Lock
+(often <kbd>Fn</kbd>+<kbd>Esc</kbd>).</li>
+<li><b>Pause</b> in the tray menu pauses the app keys too.</li>
+</ul>
 
 <h2>How it works</h2>
 <ol>

@@ -14,16 +14,23 @@ ul { margin: 6px 0; padding-left: 22px; }
 li { margin: 3px 0; }
 </style></head><body>
 
-<h1>What's new in 1.6.2</h1>
+<h1>What's new in 1.6.3</h1>
 <div class='latest'><ul>
+<li><b>App keys:</b> hold one of F1 to F12 for half a second to open an app, or bring it to the front if it is already open. A quick
+press works as usual. Choose the apps on the new <b>App keys</b> tab; <b>App keys</b> in the tray menu lists them.</li>
+<li>The Settings window shows the keyboard icon on its taskbar button, and so does the Start menu.</li>
+</ul></div>
+
+<h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.6.2 <span class='date'>December 22, 2026</span></h2>
+<ul>
 <li><b>Fix selected text:</b> select text typed on the wrong keyboard (a sentence or a whole paragraph) and press the fix key: it is
 changed to your other keyboard language, and the keyboard switches too. Your clipboard is kept. With nothing selected, the key works as
 usual in that program. Needs Smart Keyboard Auto Switch on.</li>
 <li>The <b>Welcome</b> window now shows after installing with the installer or winget (before, only some installs saw it), with
 <b>Start with Windows</b> ticked. Closing it without OK also starts AutoLangSwitcher with Windows.</li>
-</ul></div>
-
-<h1 style='margin-top:26px'>Version history</h1>
+</ul>
 
 <h2>1.6.0 <span class='date'>December 16, 2026</span></h2>
 <ul>
