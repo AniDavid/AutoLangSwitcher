@@ -20,6 +20,7 @@ li { margin: 3px 0; }
 press works as usual. Choose the apps on the new <b>App keys</b> tab; <b>App keys</b> in the tray menu lists them.</li>
 <li><b>New version badge:</b> when a newer version is available, the tray icon gets a red dot until you update.</li>
 <li>The Settings window shows the keyboard icon on its taskbar button, and so does the Start menu.</li>
+<li>Bug fixes.</li>
 </ul></div>
 
 <h1 style='margin-top:26px'>Version history</h1>

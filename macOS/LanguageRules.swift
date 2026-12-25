@@ -186,6 +186,8 @@ extension AppDelegate: NSMenuDelegate {
             if !ok { fails += 1 }
         }
         let he = "com.apple.keylayout.Hebrew", en = "com.apple.keylayout.ABC"
+        let me = ProcessInfo.processInfo.processIdentifier
+        check(isOlder(1, than: me) && !isOlder(me, than: 1) && !isOlder(me, than: me), "of two copies, only the older one is closed")
         check(wanted(lock: he, start: nil, launched: false, remembered: en) == he, "a locked app gets its input source even when another is remembered")
         check(wanted(lock: nil, start: he, launched: true, remembered: en) == he, "a 'start in' app gets its input source when opened")
         check(wanted(lock: nil, start: he, launched: false, remembered: en) == en, "a 'start in' app keeps the remembered input source while it runs")

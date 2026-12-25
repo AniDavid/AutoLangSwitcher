@@ -120,6 +120,13 @@ final class AppKeys {
         app.log("app keys on")
     }
 
+    // The tap made last is asked first, and this one must be: it may hold back a key that smart switch would count as typed.
+    func moveFirst() {
+        guard tap != nil else { return }
+        stop()
+        update()
+    }
+
     func stop() {
         guard let t = tap else { return }
         CGEvent.tapEnable(tap: t, enable: false)
@@ -411,7 +418,7 @@ final class AppKeysView: NSView, NSTextFieldDelegate, NSTableViewDataSource, NST
         table.dataSource = self
         table.delegate = self
         table.target = self
-        table.action = #selector(choose)
+        table.action = #selector(rowClicked)
         table.setAccessibilityLabel("Matching apps")
         list.documentView = table
         list.hasVerticalScroller = true
@@ -423,10 +430,20 @@ final class AppKeysView: NSView, NSTextFieldDelegate, NSTableViewDataSource, NST
 
     required init?(coder: NSCoder) { nil }
 
-    // The tab is shown: look for installed apps again.
+    // The tab is shown: look for installed apps again. In the background: a slow disk would hold up typing in every app,
+    // as the event taps run on the main thread.
     func refresh() {
-        apps = AppKeys.installedApps()
         showKeys()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let found = AppKeys.installedApps()
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.apps = found
+                if self.list.isHidden { return }
+                let text = self.boxes[self.active].stringValue, id = self.keys.keys["F\(self.active + 1)"]
+                self.open(self.active, text == id.map({ self.keys.app.displayName($0) }) ? "" : text.trimmingCharacters(in: .whitespaces))
+            }
+        }
     }
 
     func showKeys() {
@@ -467,8 +484,9 @@ final class AppKeysView: NSView, NSTextFieldDelegate, NSTableViewDataSource, NST
         table.scrollRowToVisible(row)
     }
 
-    @objc func choose() {
-        let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
+    @objc func rowClicked() { choose(table.clickedRow) }
+
+    func choose(_ row: Int) {
         guard !list.isHidden, shown.indices.contains(row) else { return }
         keys.set("F\(active + 1)", shown[row]?.id)
         showKeys()
@@ -503,7 +521,7 @@ final class AppKeysView: NSView, NSTextFieldDelegate, NSTableViewDataSource, NST
             if !isShown { open(i, "") } else { select(table.selectedRow + (selector == #selector(NSResponder.moveDown(_:)) ? 1 : -1)) }
         case #selector(NSResponder.insertNewline(_:)):
             if !isShown { return false }
-            choose()
+            choose(table.selectedRow)
         case #selector(NSResponder.cancelOperation(_:)):
             if !isShown { return false }
             showKeys()

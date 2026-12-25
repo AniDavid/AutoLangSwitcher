@@ -71,7 +71,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | **Words** | **My words**: slang, names and other real words the dictionary doesn't know, in any of your languages (one list, each word in its own letters), so they are left alone and fixed when typed on the wrong keyboard. Below it, **Never change these words**: words to leave exactly as typed. |
 | **App keys** | The app each of F1 to F12 opens when you hold it. |
 | **Settings file** | The saved list, exactly as stored on disk. |
-| **Log** | What AutoLangSwitcher has been doing. Useful if something doesn't work: **Copy all** and paste it into an issue. |
+| **Log** | What AutoLangSwitcher has been doing. Useful if something doesn't work: **Copy all** (website names are left out) and paste it into an issue. |
 | **What's new** | What changed in this version, and the history of earlier versions. |
 | **Help** | A short user manual and how AutoLangSwitcher works. |
 
@@ -94,7 +94,7 @@ Typed "ghbdtn" when you meant "привет", or "akuo" when you meant "שלום
 - Noticed only after a whole sentence or paragraph? Select it and press the fix key: the selection is changed to your other keyboard language, and the keyboard switches too. Your clipboard is kept. With nothing selected, the key does what it normally does in that program. On macOS the same is in the right-click menu of selected text: **Services → Fix Keyboard Language**, which works even with Smart Keyboard Auto Switch off.
 - It stays off in code editors and terminals (VS Code, Visual Studio, JetBrains IDEs, Xcode, Windows Terminal, PowerShell, Terminal, iTerm and others), where keys can be commands and auto-complete changes the text. You can edit that list on the **Smart switch off** tab, or untick **Smart switch** on the **Apps** tab.
 - Typed "hELLO" because Caps Lock was on by mistake? It's fixed to "Hello" (or suggested) and Caps Lock is turned off. (Windows only: on a Mac, Shift with Caps Lock still types capitals.)
-- To work, it has to read your typing. The letters of the current word stay in memory only until you finish it: nothing is logged or sent, and the only things saved are the never-change list and My words. While the feature is off, AutoLangSwitcher doesn't read your typing at all.
+- To work, it has to read your typing. The letters of the last few words stay in memory only while you type: nothing is logged or sent, and the only things saved are the never-change list and My words. While the feature is off, AutoLangSwitcher doesn't read your typing at all.
 - Some antivirus programs are suspicious of any app that reads typing. If yours complains, turn the feature off.
 - **On macOS** the fix key is **Control+Option+Z** by default (Macs have no Pause/Break key; you can choose Control+Option+X, Control+Option+F or F13), the suggestion appears next to the menu bar icon, and macOS asks you to allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**. After rebuilding the app, macOS may ask again: remove the old entry and allow the new one.
 

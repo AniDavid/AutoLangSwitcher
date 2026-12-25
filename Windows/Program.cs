@@ -33,6 +33,8 @@ static class Program
         bool restarted = HasArg(args, "--restarted");    // relaunched by "Restart as administrator"
         bool noElevate = HasArg(args, "--no-elevate");   // never show the admin prompt
         bool welcome = HasArg(args, "--welcome");        // show the first-start Welcome window anyway (for testing)
+        // Started after an update, which the installer may have done already: then there is nothing to say.
+        bool afterUpdate = HasArg(args, "--after-update");
 
         // Checks Smart Keyboard Auto Switch; run with the output piped, e.g. AutoLangSwitcher.exe --selftest | more
         if (HasArg(args, "--selftest"))
@@ -63,13 +65,13 @@ static class Program
         // Two copies (or the old KeyboardMemory.exe and this one) would fight over the layout.
         if (IsAlreadyRunning(LegacyMutexName) || (!restarted && IsAlreadyRunning(MutexName)))
         {
-            ShowAlreadyRunning();
+            if (!afterUpdate) ShowAlreadyRunning();
             return;
         }
 
         // Ask for admin rights so layouts can also be switched in apps running as administrator.
         // If the user says No in the UAC prompt, keep running without admin rights.
-        if (!Elevation.IsElevated && !noElevate && Elevation.RelaunchElevated(((restarted ? "--restarted " : "") + (welcome ? "--welcome" : "")).Trim()))
+        if (!Elevation.IsElevated && !noElevate && Elevation.RelaunchElevated(((restarted ? "--restarted " : "") + (welcome ? "--welcome " : "") + (afterUpdate ? "--after-update" : "")).Trim()))
             return;
 
         bool createdNew;
@@ -83,7 +85,7 @@ static class Program
             }
             if (!createdNew)
             {
-                ShowAlreadyRunning();
+                if (!afterUpdate) ShowAlreadyRunning();
                 return;
             }
             Application.EnableVisualStyles();

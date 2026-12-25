@@ -207,11 +207,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Only one copy at a time: the one just opened wins, so opening a new version (say from the DMG) replaces an
-        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar.
+        // older copy that is still running, instead of quietly quitting and leaving the old one in the menu bar. Copies
+        // opened at the same moment (Start at Login and the Dock) must not close each other: only older ones are closed.
         if let id = Bundle.main.bundleIdentifier {
-            let me = NSRunningApplication.current.processIdentifier
+            let me = ProcessInfo.processInfo.processIdentifier
             NSRunningApplication.runningApplications(withBundleIdentifier: id)
-                .filter { $0.processIdentifier != me }.forEach { $0.terminate() }
+                .filter { $0.processIdentifier != me && Self.isOlder($0.processIdentifier, than: me) }.forEach { $0.terminate() }
         }
         // An older Keyboard Memory would fight over the input source; close it.
         NSRunningApplication.runningApplications(withBundleIdentifier: Self.legacyBundleID).forEach { $0.terminate() }
@@ -224,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pointLaunchAgentHere()
         startAtLoginByDefault(newInstall: savedMap == nil)
         setupMenu()
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)   // an app that hangs must not hold this one up (6 s else)
         NSApp.servicesProvider = self   // Fix Keyboard Language in the Services menu (SelectionFix.swift)
         NSUpdateDynamicServices()
         smart.load()
@@ -249,6 +251,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let front = NSWorkspace.shared.frontmostApplication { handleActivation(front) }
     }
+
+    // Was process `a` started before process `b`? NSRunningApplication's own date is missing for one started at login.
+    static func isOlder(_ a: pid_t, than b: pid_t) -> Bool {
+        func started(_ pid: pid_t) -> (Int, Int32) {
+            var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+            var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+            guard sysctl(&name, 4, &info, &size, nil, 0) == 0, size > 0 else { return (0, 0) }
+            let t = info.kp_proc.p_un.__p_starttime
+            return (Int(t.tv_sec), Int32(t.tv_usec))
+        }
+        let (x, y) = (started(a), started(b))
+        return x == y ? a < b : x < y
+    }
+
+    // An edited list on the Words or Smart switch off tab is saved when its box is left; closing the window or quitting
+    // doesn't leave it by itself.
+    @objc func settingsClosing(_ note: Notification) { settingsWindow?.makeFirstResponder(nil) }
+    func applicationWillTerminate(_ notification: Notification) { settingsWindow?.makeFirstResponder(nil) }
 
     // MARK: Core logic
 
@@ -481,9 +501,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func setPaused(_ value: Bool) {
+        let resumed = paused && !value
         paused = value
         pauseItem.state = value ? .on : .off
         pauseBox?.state = value ? .on : .off
+        // Look at the app in front as if it just came there (the website in a browser too).
+        if resumed, let front = NSWorkspace.shared.frontmostApplication { handleActivation(front) }
     }
 
     @objc func togglePause() {
@@ -577,7 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: - Settings window
 // Same tabs as the Windows version (SettingsWindow.cs).
 
-extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDelegate {
+extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDelegate, NSTextViewDelegate {
 
     @objc func showSettings() {
         if settingsWindow == nil { buildSettingsWindow() }
@@ -631,6 +654,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         window.contentView = content
         settingsTabs = tabs
         settingsWindow = window
+        NotificationCenter.default.addObserver(self, selector: #selector(settingsClosing(_:)), name: NSWindow.willCloseNotification, object: window)
     }
 
     // Reload the visible tab each time it is shown, so it is never out of date.
@@ -644,8 +668,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         case "Apps", "Sites": fillApps()
         case "General":
             loginBox?.state = loginEnabled ? .on : .off
-            showKeepWords()   // a fix undone since adds words
-        case "Smart switch off": offView?.string = smart.offAppsText
+        // Not while the box is being edited.
+        case "Words": if settingsWindow?.firstResponder !== keepView { showKeepWords() }   // a fix undone since adds words
+        case "Smart switch off": if settingsWindow?.firstResponder !== offView { offView?.string = smart.offAppsText }
         case "App keys": appKeysView?.refresh()
         case "Saved list": fillSavedList()
         case "Log": fillLog()
@@ -954,7 +979,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         myWordsView?.string = smart.myWordsText
     }
 
-    // MARK: Smart switch off tab
+    func textDidEndEditing(_ note: Notification) {
+        if note.object as? NSTextView === offView { saveOffApps() } else { saveKeepWords() }
+    }
 
     // MARK: Words tab: My words (real words the dictionary lacks) above the never-change list (as typed)
 
@@ -964,6 +991,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
             title.preferredMaxLayoutWidth = 480
             let (scroll, text) = makeTextView()
             text.isEditable = true
+            text.delegate = self
             scroll.borderType = .bezelBorder
             scroll.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([scroll.widthAnchor.constraint(equalToConstant: 480),
@@ -999,6 +1027,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
     func offAppsTab() -> NSView {
         let (scroll, text) = makeTextView()
         text.isEditable = true
+        text.delegate = self
         offView = text
         let label = NSTextField(wrappingLabelWithString: "Smart Keyboard Auto Switch stays off in these apps (bundle ids, one per line; " +
                                 "\"com.jetbrains.*\" matches a family). Code editors and terminals are here to start with: " +
@@ -1082,7 +1111,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
 
     @objc func copyLog() {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(logLines.joined(separator: "\n"), forType: .string)
+        NSPasteboard.general.setString(Browsers.hideSites(logLines.joined(separator: "\n")), forType: .string)
     }
 
     @objc func clearLog() {
@@ -1340,7 +1369,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li>Smart Keyboard Auto Switch is on or off for the whole browser (its <b>Smart</b> box on the <b>Apps</b> tab), not per website.</li>
         <li><b>Private windows</b> (Incognito, InPrivate, Private Browsing): nothing is remembered from them. Websites you already have
         still get their input source; a new one gets the browser's and isn't added to the <b>Sites</b> tab. A private window is
-        recognized by the words the browser shows (in English); a Safari private window may not be recognized.</li>
+        recognized by the words the browser shows (in the most common languages); a Safari private window may not be recognized.</li>
         <li>To turn it off, untick <b>Remember the input source per website in browsers</b> on the <b>General</b> tab: each browser
         then has one input source again. The websites already saved are kept, greyed out on the <b>Sites</b> tab; delete them there
         with <b>Remove all</b> or right-click, <b>Forget</b>.</li>
@@ -1382,7 +1411,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         </ul>
         {IMG:off}
         {IMG:words}
-        <p class='note'><b>Privacy:</b> the letters of the current word stay in memory only until you finish it. Nothing is logged or sent, and only
+        <p class='note'><b>Privacy:</b> the letters of the last few words stay in memory only while you type. Nothing is logged or sent, and only
         the never-change list and My words are saved. Password fields are never read (macOS hides them from all apps). While the feature is off,
         AutoLangSwitcher doesn't read your typing at all (with <b>App keys</b> set, only which key is pressed is looked at, to notice a
         held <kbd>F</kbd> key).</p>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
 // In a web browser the language is remembered per website (gmail.com, github.com) instead of for the whole browser.
@@ -25,19 +26,61 @@ static class Browsers
         return exe != null && Names.Contains(exe) ? Win32.SiteOf(hwnd, exe) ?? exe : exe;
     }
 
-    // Private windows: Edge "... - [InPrivate] - Microsoft Edge", Chrome "... (Incognito)", Firefox "... Private Browsing",
-    // Brave "... (Private)". English names; other languages are caught by the profile button (Win32.IsPrivateWindow).
+    // What browsers call their private windows (Browsers.swift has the same list). Edge says InPrivate in every language.
+    // shortcut: the main languages, from the browsers' own translations as known; another language needs its words added here.
+    static readonly string[] PrivateNames =
+    {
+        "Incognito", "Private Browsing", "Private",                                          // English; Italian, Polish and Dutch Chrome
+        "\u05D2\u05DC\u05D9\u05E9\u05D4 \u05D1\u05E1\u05EA\u05E8", "\u05D2\u05DC\u05D9\u05E9\u05D4 \u05E4\u05E8\u05D8\u05D9\u05EA",   // Hebrew
+        "\u0418\u043D\u043A\u043E\u0433\u043D\u0438\u0442\u043E", "\u041F\u0440\u0438\u0432\u0430\u0442\u043D\u044B\u0439 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440",   // Russian
+        "\u0410\u043D\u043E\u043D\u0456\u043C\u043D\u0438\u0439", "\u041F\u0440\u0438\u0432\u0430\u0442\u043D\u0438\u0439 \u043F\u0435\u0440\u0435\u0433\u043B\u044F\u0434",   // Ukrainian
+        "\u0627\u0644\u062A\u0635\u0641\u062D \u0627\u0644\u0645\u062A\u062E\u0641\u064A", "\u0627\u0644\u062A\u0635\u0641\u062D \u0627\u0644\u062E\u0627\u0635", "\u062A\u0635\u0641\u062D \u062E\u0627\u0635",   // Arabic
+        "Navigation priv\u00E9e",                                                             // French
+        "Inc\u00F3gnito", "Navegaci\u00F3n privada",                                          // Spanish
+        "Inkognito", "Privater Modus", "Privates Fenster",                                     // German
+        "Navigazione anonima", "Navigazione in incognito",                                     // Italian
+        "An\u00F4nima", "An\u00F3nima", "Navega\u00E7\u00E3o privativa", "Navega\u00E7\u00E3o privada",   // Portuguese
+        "Tryb prywatny", "Priv\u00E9navigatie", "Gizli", "Gizli Gezinti",                      // Polish, Dutch, Turkish
+        "\u30B7\u30FC\u30AF\u30EC\u30C3\u30C8", "\u30D7\u30E9\u30A4\u30D9\u30FC\u30C8\u30D6\u30E9\u30A6\u30B8\u30F3\u30B0",   // Japanese
+        "\uC2DC\uD06C\uB9BF", "\u65E0\u75D5\u6A21\u5F0F", "\u9690\u79C1\u6D4F\u89C8", "\u7121\u75D5",   // Korean, Chinese
+    };
+
+    // The title starts with the page's own title, so only the browser's ending counts: "... - Google Chrome (Incognito)",
+    // "... (Private)", "... Mozilla Firefox Private Browsing"; and Edge's "... - [InPrivate] - Microsoft Edge".
     public static bool IsPrivateTitle(string title)
     {
         if (string.IsNullOrEmpty(title)) return false;
-        return title.Contains("[InPrivate]") || title.EndsWith("(Incognito)") || title.EndsWith("(Private)") ||
-            title.EndsWith("Private Browsing");
+        if (title.Contains("[InPrivate]")) return true;
+        string end = title.TrimEnd(' ', '\u200E', '\u200F', '\u202C', '\u2069');
+        foreach (string name in PrivateNames)
+            // "Private" and "Gizli" alone are everyday words: only in brackets.
+            if (end.EndsWith("(" + name + ")", StringComparison.OrdinalIgnoreCase) ||
+                (name.IndexOf(' ') > 0 && end.EndsWith(name, StringComparison.OrdinalIgnoreCase))) return true;
+        return false;
     }
 
     // The name of a Chromium browser's profile button in a private window.
     public static bool IsPrivateButtonName(string name)
     {
-        return name.Contains("InPrivate") || name.Contains("Incognito") || name.StartsWith("Private");
+        if (name.Contains("InPrivate")) return true;
+        foreach (string word in PrivateNames)
+            if (name.StartsWith(word, StringComparison.OrdinalIgnoreCase) ||
+                (word != "Private" && word != "Gizli" && name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)) return true;
+        return false;
+    }
+
+    // The log without the names of websites, to paste into a public report: "site1", "site2"... A name is parts with dots
+    // whose last part starts with a letter (not a time or a version), or four numbers; programs and files keep theirs.
+    public static string HideSites(string log)
+    {
+        List<string> seen = new List<string>();
+        return Regex.Replace(log, @"(?<![\w\\/.-])((?:[\w-]+\.)+[^\W\d_][\w-]*|\d+(?:\.\d+){3})(?![\w.-]*\\)", delegate(Match m)
+        {
+            string name = m.Value.ToLowerInvariant();
+            if (Regex.IsMatch(name, @"\.(exe|txt|dll|tmp|bat)$")) return m.Value;
+            if (!seen.Contains(name)) seen.Add(name);
+            return "site" + (seen.IndexOf(name) + 1);
+        });
     }
 
     // "mail.google.com/mail/u/0" -> "mail.google.com", "https://www.github.com/x" -> "github.com". Null for anything
@@ -70,6 +113,13 @@ static class Browsers
             "private: a page with Private in its title is not a private window");
         check(IsPrivateButtonName("InPrivate browsing") && IsPrivateButtonName("Incognito") && !IsPrivateButtonName("Personal Profile"),
             "private: the profile button of a private window");
+        check(IsPrivateTitle("x - Google Chrome (\u05D2\u05DC\u05D9\u05E9\u05D4 \u05D1\u05E1\u05EA\u05E8)\u200F") && IsPrivateTitle("x \u2014 Navigation priv\u00E9e") &&
+            IsPrivateTitle("x - Google Chrome (Inkognito)") && IsPrivateButtonName("Inc\u00F3gnito"), "private: also in other languages");
+        check(!IsPrivateTitle("What is Private") && !IsPrivateTitle("Inkognito - Google Chrome") && !IsPrivateButtonName("Personal"),
+            "private: the same words in a page's title don't count");
+        check(HideSites("12:01:02.123  focus mail.google.com: x -> y\n12:01  focus github.com: z, chrome.exe 1.6.3 C:\\A b\\layouts.txt\nauto switch mail.google.com 192.168.1.7") ==
+            "12:01:02.123  focus site1: x -> y\n12:01  focus site2: z, chrome.exe 1.6.3 C:\\A b\\layouts.txt\nauto switch site1 site3",
+            "log: websites' names are left out of the copy");
     }
 }
 
@@ -99,11 +149,24 @@ static partial class Win32
         catch (Exception) { return false; }
     }
 
-    // A private window (InPrivate, Incognito, Private Browsing): nothing seen in it is saved. The title says so in English;
-    // in Chrome-based browsers the profile button also says so, which catches some other languages.
-    public static bool IsPrivateWindow(IntPtr hwnd)
+    // Does a password field have the focus, in any program that answers UI Automation (browsers, web pages in apps)?
+    // Can be slow: not for the UI thread.
+    public static bool IsPasswordFocused()
+    {
+        try
+        {
+            AutomationElement focus = AutomationElement.FocusedElement;
+            return focus != null && focus.Current.IsPassword;
+        }
+        catch (Exception) { return false; }
+    }
+
+    // A private window (InPrivate, Incognito, Private Browsing): nothing seen in it is saved. The title says so, and in
+    // Chrome, Edge and Brave the profile button too. The others don't have that button: looking for it would search the whole page.
+    public static bool IsPrivateWindow(IntPtr hwnd, string exe)
     {
         if (Browsers.IsPrivateTitle(TitleOf(hwnd))) return true;
+        if (exe != "chrome.exe" && exe != "msedge.exe" && exe != "brave.exe") return false;
         try
         {
             Condition avatar = new OrCondition(

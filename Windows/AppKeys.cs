@@ -50,7 +50,7 @@ partial class AutoLangSwitcherContext
                 if (k != null) appKeysOn = Convert.ToInt32(k.GetValue("AppKeys", 1)) == 1;
         }
         catch (Exception ex) { Log("could not read the app keys setting: " + ex.Message); }
-        try { if (File.Exists(AppKeysFile)) ParseAppKeys(File.ReadAllText(AppKeysFile, Encoding.UTF8), appKeys); }
+        try { ParseAppKeys(SavedFile.Read(AppKeysFile) ?? "", appKeys); }
         catch (Exception ex) { Log("could not read the app keys: " + ex.Message); }
         HookAppKeys();
     }
@@ -71,11 +71,7 @@ partial class AutoLangSwitcherContext
     void SetAppKey(int i, AppItem app)
     {
         appKeys[i] = app;
-        try
-        {
-            Directory.CreateDirectory(DataDir);
-            File.WriteAllText(AppKeysFile, AppKeysText(appKeys), new UTF8Encoding(false));
-        }
+        try { SavedFile.Write(AppKeysFile, AppKeysText(appKeys)); }
         catch (Exception ex) { Log("could not save the app keys: " + ex.Message); }
         HookAppKeys();
     }
@@ -210,26 +206,37 @@ partial class AutoLangSwitcherContext
     void OpenApp(AppItem app, string why)
     {
         if (app == null) return;
-        try
+        System.Threading.SynchronizationContext main = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        OnShellThread(delegate
         {
-            IntPtr hwnd = Win32.FindAppWindow(app.Id, app.Exe);
-            if (hwnd != IntPtr.Zero)
-            {
-                Log("app keys: " + why + ", " + app.Name + " brought to the front" + (Win32.BringToFront(hwnd) ? "" : " FAILED"));
-                return;
-            }
-            // Explorer opens the Documents folder for an app it doesn't know.
-            if (Invoke(AppsFolder(), "ParseName", app.Id) == null)
-            {
-                Log("app keys: " + why + ", " + app.Name + " is not installed any more");
-                return;
-            }
-            // Through Explorer, so the app doesn't get this program's administrator rights.
-            Win32.AllowForeground();
-            using (Process.Start("explorer.exe", "\"shell:AppsFolder\\" + app.Id + "\"")) { }
-            Log("app keys: " + why + ", " + app.Name + " started");
-        }
-        catch (Exception ex) { Log("app keys: " + app.Name + " failed to open: " + ex.Message); }
+            string result;
+            try { result = OpenNow(app); }
+            catch (Exception ex) { result = "failed to open: " + ex.Message; }
+            main.Post(delegate { Log("app keys: " + why + ", " + app.Name + " " + result); }, null);
+        });
+    }
+
+    // The shell and other programs' windows can take long to answer, and the main thread serves the keyboard hooks: a wait
+    // there would hold up typing in every program.
+    static void OnShellThread(System.Threading.ThreadStart work)
+    {
+        System.Threading.Thread thread = new System.Threading.Thread(work);
+        thread.SetApartmentState(System.Threading.ApartmentState.STA);   // the shell needs it
+        thread.IsBackground = true;
+        thread.Start();
+    }
+
+    // Returns what happened, for the log.
+    static string OpenNow(AppItem app)
+    {
+        IntPtr hwnd = Win32.FindAppWindow(app.Id, app.Exe);
+        if (hwnd != IntPtr.Zero) return "brought to the front" + (Win32.BringToFront(hwnd) ? "" : " FAILED");
+        // Explorer opens the Documents folder for an app it doesn't know.
+        if (Invoke(AppsFolder(), "ParseName", app.Id) == null) return "is not installed any more";
+        // Through Explorer, so the app doesn't get this program's administrator rights.
+        Win32.AllowForeground();
+        using (Process.Start("explorer.exe", "\"shell:AppsFolder\\" + app.Id + "\"")) { }
+        return "started";
     }
 
     static object AppsFolder()
@@ -237,7 +244,7 @@ partial class AutoLangSwitcherContext
         return Invoke(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "NameSpace", "shell:AppsFolder");
     }
 
-    static object Invoke(object com, string method, params object[] args)
+    internal static object Invoke(object com, string method, params object[] args)
     {
         return com.GetType().InvokeMember(method, BindingFlags.InvokeMethod | BindingFlags.GetProperty, null, com, args);
     }
@@ -339,9 +346,8 @@ partial class AutoLangSwitcherContext
     }
 
     // Each key has a search box; one list, shown under the box in use, has the apps that match.
-    // `fill` reads the Start menu when the tab is shown, on its own thread: this one serves the keyboard hooks, so a wait
-    // here would hold up typing in every program.
-    TabPage MakeAppKeysTab(out Action fill)
+    // `fill` reads the Start menu when the tab is shown.
+    TabPage MakeAppKeysTab(Form form, out Action fill)
     {
         const string nothing = "(nothing)", none = "(no app found)", reading = "(reading the list of apps...)";
         TableLayoutPanel rows = new TableLayoutPanel();
@@ -418,6 +424,7 @@ partial class AutoLangSwitcherContext
             if (boxes[i].Text.Trim() == "" && appKeys[i] != null) SetAppKey(i, null);
             reset(i);
         };
+        form.FormClosing += delegate { leave(active); };   // closing doesn't leave the box
         list.MouseClick += delegate(object sender, MouseEventArgs e) { if (list.IndexFromPoint(e.Location) >= 0) choose(); };
         list.Leave += delegate { if (!boxes[active].Focused) leave(active); };
 
@@ -466,7 +473,7 @@ partial class AutoLangSwitcherContext
         {
             if (busy) return;
             busy = true;
-            System.Threading.Thread reader = new System.Threading.Thread(delegate()
+            OnShellThread(delegate
             {
                 List<AppItem> apps = null;
                 string error = null;
@@ -486,9 +493,6 @@ partial class AutoLangSwitcherContext
                 }
                 catch (InvalidOperationException) { }   // the window was closed meanwhile
             });
-            reader.SetApartmentState(System.Threading.ApartmentState.STA);   // the shell needs it
-            reader.IsBackground = true;
-            reader.Start();
         };
         return tab;
     }
@@ -536,6 +540,7 @@ static partial class Win32
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
@@ -592,7 +597,9 @@ static partial class Win32
     {
         if (IsIconic(hwnd)) ShowWindow(hwnd, 9 /* SW_RESTORE */);
         AllowForeground();
-        return SetForegroundWindow(hwnd);
+        // A window with a dialog open can't be used: the dialog gets the focus, as from the taskbar.
+        IntPtr popup = GetLastActivePopup(hwnd);
+        return SetForegroundWindow(popup != IntPtr.Zero && IsWindowVisible(popup) ? popup : hwnd);
     }
 
     // Windows lets only the program that got the last input choose the front window. An empty mouse move, which

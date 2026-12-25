@@ -19,6 +19,7 @@ extension AppDelegate {
         <b>App keys</b> in the menu bar menu lists them. Needs the Accessibility permission.</li>
         <li><b>Check for Updates…</b> in the menu bar menu, and once a day by itself (turn it off on the <b>General</b> tab). When a newer
         version is available, the menu bar icon gets a red dot until you update.</li>
+        <li>Bug fixes.</li>
         </ul>
 
         <h1>Version history</h1>
