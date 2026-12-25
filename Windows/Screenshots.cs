@@ -143,9 +143,10 @@ partial class AutoLangSwitcherContext
             return "<h2 id='" + id + "'>" + m.Groups[1].Value + "</h2>";
         });
         html = html.Replace("<html>", "<html lang='en'>")
-            .Replace("<style>", "<meta name='viewport' content='width=device-width, initial-scale=1'>\n<title>AutoLangSwitcher Help</title>\n<style>")
+            .Replace("<style>", "<meta name='viewport' content='width=device-width, initial-scale=1'>\n<title>AutoLangSwitcher Help</title>\n<script src='lang.js'></script>\n<style>")
             .Replace("</style>", "body { font-size: 16px; line-height: 1.6; max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; overflow-wrap: break-word; }\n" +
-                "kbd, code { font-size: 0.9em; }\n.contents { columns: 2; }\n" +
+                "kbd, code { font-size: 0.9em; }\n.contents { columns: 2; }\n[dir=rtl] ul, [dir=rtl] ol { padding: 0 22px 0 0; }\n" +
+                "[dir=rtl] .note, [dir=rtl] .warn { border-left: 0; border-right: 3px solid #1a5fb4; }\n" +
                 "@media (max-width: 560px) { .contents { columns: 1; } td { display: block; } td.k { width: auto; border: 0; padding-bottom: 0; } code { white-space: normal; } }\n</style>")
             .Replace("<h1>AutoLangSwitcher</h1>", "<p><a href='./'>&larr; Download page</a></p>\n<h1>AutoLangSwitcher Help</h1>\n" +
                 "<p class='note'>This is the <b>Help</b> tab of the Windows app. The Mac app has its own, in its menu bar menu.</p>")
