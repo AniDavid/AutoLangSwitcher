@@ -28,7 +28,7 @@ It remembers by program, not by window. In a web browser on Windows (Edge, Chrom
 
 ![The Apps tab: each program with its language, Start in and Locked to dropdowns, and a Smart switch tick box](Windows/Help/help-apps.png)
 
-The **Help** tab in the Settings window (or **Help** in the tray menu) is a full user manual with pictures.
+The **Help** tab in the Settings window (or **Help** in the tray menu) is a full user manual with pictures. It is also online, in six languages: [Windows](https://anidavid.github.io/AutoLangSwitcher/help.html), [Mac](https://anidavid.github.io/AutoLangSwitcher/help-mac.html).
 
 ---
 
@@ -75,7 +75,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | **What's new** | What changed in this version, and the history of earlier versions. |
 | **Help** | A short user manual and how AutoLangSwitcher works. |
 
-**App keys** (Windows, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
+**App keys** (Windows and macOS, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 
@@ -117,7 +117,7 @@ Requires macOS 11 (Big Sur) or later.
 
 **Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
 
-**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), and **Smart Keyboard Auto Switch** (described in the Windows section), need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), **Smart Keyboard Auto Switch** (described in the Windows section) and the **App keys** need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
 
 **Or build it from source**
 
@@ -135,13 +135,15 @@ Requires macOS 11 (Big Sur) or later.
 |---|---|
 | **Settings…** | Opens the Settings window. |
 | **Help** | Opens the Settings window on the **Help** tab. |
-| **Pause** | Temporarily stops switching. |
+| **Pause** | Temporarily stops switching (and the app keys). |
+| **App keys** | The F keys you set to open apps. Click one to open its app, or **Change…** to choose apps. |
+| **Check for Updates…** | Asks GitHub for the latest version. If there's a newer one, the menu bar icon gets a red dot and the item changes to **Download Version X…**. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
 | **About AutoLangSwitcher** | Shows the version and credits. |
 | **Quit AutoLangSwitcher** | Closes it. |
 
 While **Caps Lock** is on, the menu bar keyboard turns orange and shows a capital **A**.
 
-The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
+The **Settings** window has the same tabs as on Windows: **Apps** (Start in and Locked to popups, a **Smart** tick box, right-click to forget), **General** (**Pause**, **Start at Login** and **Smart Keyboard Auto Switch**), **Smart switch off** (the apps where smart switch stays off, by bundle id; `com.jetbrains.*` matches a family), **Words** (My words and the never-change list), **App keys** (the app each of F1 to F12 opens when you hold it; hold fn too if your F keys change the brightness and volume), **Saved list** (the remembered list; macOS keeps it in the app's preferences instead of a file), **Log** and **Help**.
 
 **Tip:** Turn off macOS's own **"Automatically switch to a document's input source"** setting so the two don't fight. It's in System Settings → Keyboard → Text Input → Input Sources → Edit.
 
