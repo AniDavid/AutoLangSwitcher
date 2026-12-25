@@ -141,7 +141,13 @@ partial class AutoLangSwitcherContext
                         !(Win32.IsDown(0x10) || Win32.IsDown(0x11) || Win32.IsDown(0x12) || Win32.IsDown(0x5B) || Win32.IsDown(0x5C));
                     uint send;
                     bool swallow = down ? holdKey.Down(k.vkCode, set, k.time, out send) : holdKey.Up(k.vkCode, out send);
-                    if (send != 0) Win32.Tap(send, false);
+                    if (send != 0)
+                    {
+                        // Smart switch ignores keys sent by this program, but this one is the user's: it ends the word
+                        // and any fix waiting.
+                        if (keyHook != IntPtr.Zero) OnKey(send, 0);
+                        Win32.Tap(send, false);
+                    }
                     if (!holdKey.Waiting) holdTimer.Stop();
                     else if (!holdTimer.Enabled || send != 0) { holdTimer.Stop(); holdTimer.Start(); }
                     if (swallow) return (IntPtr)1;
@@ -171,7 +177,11 @@ partial class AutoLangSwitcherContext
             if (key == vk) lastDown = time;
             if (repeat) return true;
             if (Waiting && key != vk) { send = vk; vk = 0; }   // another key: it was a quick press after all
-            if (!set) return false;
+            if (!set)
+            {
+                if (key == vk) vk = 0;   // now with Ctrl or Alt: its release goes to the program too
+                return false;
+            }
             vk = key;
             lastDown = time;
             opened = false;
@@ -232,7 +242,7 @@ partial class AutoLangSwitcherContext
         return com.GetType().InvokeMember(method, BindingFlags.InvokeMethod | BindingFlags.GetProperty, null, com, args);
     }
 
-    // The apps in the Start menu, by name, without its web links and documents.
+    // The apps in the Start menu, by name, without its web links and documents. Can take seconds.
     static List<AppItem> ReadStartMenuApps()
     {
         List<AppItem> apps = new List<AppItem>();
@@ -249,8 +259,23 @@ partial class AutoLangSwitcherContext
             if (exe) app.Exe = target;
             apps.Add(app);
         }
+        ForgetSharedExes(apps);
         apps.Sort(delegate(AppItem a, AppItem b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
         return apps;
+    }
+
+    // Entries that start the same exe (Command Prompt and the developer prompts are all cmd.exe) can't be told apart by
+    // their windows: without the exe no window matches, so holding the key always starts the chosen one.
+    static void ForgetSharedExes(List<AppItem> apps)
+    {
+        Dictionary<string, int> uses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (AppItem app in apps)
+        {
+            int n;
+            uses.TryGetValue(app.Exe, out n);
+            uses[app.Exe] = n + 1;
+        }
+        foreach (AppItem app in apps) if (uses[app.Exe] > 1) app.Exe = "";
     }
 
     // ---------------------------------------------------------------- Tray menu and Settings tab
@@ -314,10 +339,11 @@ partial class AutoLangSwitcherContext
     }
 
     // Each key has a search box; one list, shown under the box in use, has the apps that match.
-    // `fill` reads the Start menu, which takes a moment, so it runs when the tab is shown.
+    // `fill` reads the Start menu when the tab is shown, on its own thread: this one serves the keyboard hooks, so a wait
+    // here would hold up typing in every program.
     TabPage MakeAppKeysTab(out Action fill)
     {
-        const string nothing = "(nothing)", none = "(no app found)";
+        const string nothing = "(nothing)", none = "(no app found)", reading = "(reading the list of apps...)";
         TableLayoutPanel rows = new TableLayoutPanel();
         rows.Dock = DockStyle.Fill;
         rows.AutoScroll = true;
@@ -357,17 +383,18 @@ partial class AutoLangSwitcherContext
         // The list for a box: every app, or those matching `typed`.
         Action<int, string> open = delegate(int i, string typed)
         {
-            if (startMenuApps == null) return;
             active = i;
             list.BeginUpdate();
             list.Items.Clear();
-            if (typed == "") list.Items.Add(nothing);
-            list.Items.AddRange((typed == "" ? startMenuApps : MatchApps(startMenuApps, OnAllKeyboards(typed))).ToArray());
+            if (startMenuApps == null) list.Items.Add(reading);
+            else if (typed == "") list.Items.Add(nothing);
+            if (startMenuApps != null) list.Items.AddRange((typed == "" ? startMenuApps : MatchApps(startMenuApps, OnAllKeyboards(typed))).ToArray());
             if (list.Items.Count == 0) list.Items.Add(none);
             list.EndUpdate();
             list.SelectedIndex = 0;
-            if (typed == "" && appKeys[i] != null)
-                for (int n = 1; n < list.Items.Count; n++)
+            // Emptied by the user: (nothing) stays selected, so Enter clears the key.
+            if (typed == "" && appKeys[i] != null && boxes[i].Text.Trim() != "")
+                for (int n = 1; n < list.Items.Count; n++)   // 0 is (nothing), or the only one while reading
                     if (((AppItem)list.Items[n]).Id == appKeys[i].Id) list.SelectedIndex = n;
             Point at = tab.PointToClient(boxes[i].PointToScreen(new Point(-2, boxes[i].Height)));
             int width = boxes[i].Width * 5 / 4;
@@ -379,7 +406,7 @@ partial class AutoLangSwitcherContext
         Action choose = delegate
         {
             object item = list.SelectedItem;
-            if (!list.Visible || item == null || item.Equals(none)) return;
+            if (!list.Visible || item == null || item.Equals(none) || item.Equals(reading)) return;
             SetAppKey(active, item as AppItem);   // null for (nothing)
             reset(active);
             boxes[active].Focus();
@@ -434,12 +461,34 @@ partial class AutoLangSwitcherContext
             SetAppKeysOn(onBox.Checked);
             foreach (TextBox box in boxes) box.Enabled = onBox.Checked;
         };
+        bool busy = false;
         fill = delegate
         {
-            Cursor.Current = Cursors.WaitCursor;
-            try { startMenuApps = ReadStartMenuApps(); }
-            catch (Exception ex) { Log("app keys: reading the Start menu failed: " + ex.Message); }
-            Cursor.Current = Cursors.Default;
+            if (busy) return;
+            busy = true;
+            System.Threading.Thread reader = new System.Threading.Thread(delegate()
+            {
+                List<AppItem> apps = null;
+                string error = null;
+                try { apps = ReadStartMenuApps(); }
+                catch (Exception ex) { error = ex.Message; }
+                try
+                {
+                    tab.BeginInvoke((Action)delegate
+                    {
+                        busy = false;
+                        if (error != null) Log("app keys: reading the Start menu failed: " + error);
+                        if (apps == null) return;
+                        bool waiting = list.Visible && startMenuApps == null;
+                        startMenuApps = apps;
+                        if (waiting) open(active, appKeys[active] != null && boxes[active].Text == appKeys[active].Name ? "" : boxes[active].Text.Trim());
+                    });
+                }
+                catch (InvalidOperationException) { }   // the window was closed meanwhile
+            });
+            reader.SetApartmentState(System.Threading.ApartmentState.STA);   // the shell needs it
+            reader.IsBackground = true;
+            reader.Start();
         };
         return tab;
     }
@@ -459,6 +508,8 @@ partial class AutoLangSwitcherContext
         check(!h.Down(F5, false, 6000, out send) && send == 0 && !h.Up(F5, out send) && send == 0, "app keys: a key that isn't set, or is with Ctrl or Alt, is left alone");
         check(h.Down(F5, true, 7000, out send) && h.Held() == F5 && h.Down(F5, true, 9000, out send) && h.Held() == F5,
             "app keys: works again after a release that wasn't seen");
+        check(!h.Down(F5, false, 12000, out send) && !h.Up(F5, out send) && send == 0,
+            "app keys: with Ctrl after a release that wasn't seen, the release reaches the program");
         AppItem[] keys = new AppItem[12], back = new AppItem[12];
         keys[0] = new AppItem { Id = "a_b!App", Name = "Chat = x | y" };
         keys[11] = new AppItem { Id = @"{6D80}\N\n.exe", Exe = @"C:\N\n.exe", Name = "N" };
@@ -472,6 +523,11 @@ partial class AutoLangSwitcherContext
         List<AppItem> w = MatchApps(apps, new List<string> { "w" }), wrong = MatchApps(apps, new List<string> { "'v", "WH" });
         check(w.Count == 3 && w[0].Name == "WhatsApp" && w[1].Name == "New Whiteboard" && w[2].Name == "Letters" && wrong.Count == 2 &&
             MatchApps(apps, new List<string> { "qq" }).Count == 0, "app keys: search finds apps by any part of the name, best first");
+        apps[0].Exe = @"C:\W\cmd.exe";
+        apps[1].Exe = @"c:\w\CMD.exe";
+        apps[2].Exe = @"C:\W\chat.exe";
+        ForgetSharedExes(apps);
+        check(apps[0].Exe == "" && apps[1].Exe == "" && apps[2].Exe == @"C:\W\chat.exe", "app keys: apps sharing an exe aren't matched by it");
     }
 }
 

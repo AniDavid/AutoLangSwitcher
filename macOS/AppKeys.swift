@@ -169,7 +169,14 @@ final class AppKeys {
                 holdTimer = nil
             }
         }
-        if let key = result.send { Self.send(key, heldFlags, proxy) }
+        if let key = result.send {
+            // Smart switch ignores keys sent by this app, but this one is the user's: it ends the word and any fix waiting.
+            if app.smart.tap != nil, let press = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: true) {
+                press.flags = heldFlags
+                _ = app.smart.handle(.keyDown, press)
+            }
+            Self.send(key, heldFlags, proxy)
+        }
         return result.swallow
     }
 
@@ -339,6 +346,7 @@ private final class KeyField: NSTextField {
     var clicked: () -> Void = {}
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
+        guard isEnabled else { return }   // greyed out: AppKit still sends clicks
         currentEditor()?.selectAll(nil)
         clicked()
     }
@@ -385,6 +393,7 @@ final class AppKeysView: NSView, NSTextFieldDelegate, NSTableViewDataSource, NST
         let grid = NSGridView(views: (0..<6).map { [label($0), boxes[$0], label($0 + 6), boxes[$0 + 6]] })
         grid.rowAlignment = .firstBaseline
         grid.column(at: 2).leadingPadding = 16
+        for i in [0, 2] { grid.column(at: i).width = i == 0 ? 26 : 42 }   // else the labels take the spare width
         let stack = NSStackView(views: [onBox, note, grid])
         stack.orientation = .vertical
         stack.alignment = .leading
