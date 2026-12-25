@@ -53,6 +53,13 @@ static class Program
             return;
         }
 
+        // The Help tab as a web page, for the download site: AutoLangSwitcher.exe --help-page docs\help.html
+        if (args.Length == 2 && args[0] == "--help-page")
+        {
+            AutoLangSwitcherContext.SaveHelpPage(args[1]);
+            return;
+        }
+
         // Two copies (or the old KeyboardMemory.exe and this one) would fight over the layout.
         if (IsAlreadyRunning(LegacyMutexName) || (!restarted && IsAlreadyRunning(MutexName)))
         {

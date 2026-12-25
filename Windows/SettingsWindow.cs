@@ -648,8 +648,8 @@ see <b>Websites in browsers</b> below.</div>
 
 <h2>The tray menu</h2>
 {IMG:tray}
-<p>Right-click the keyboard icon in the tray (next to the clock): <b>Settings...</b> opens this window (double-clicking the icon does too),
-<b>Help</b> opens it on this page, <b>Pause</b> stops switching for a while, <b>App keys</b> lists the keys
+<p>Right-click the keyboard icon in the tray (next to the clock): <b>Settings...</b> opens the Settings window (double-clicking the icon does too),
+<b>Help</b> opens it on the <b>Help</b> tab, <b>Pause</b> stops switching for a while, <b>App keys</b> lists the keys
 you set to open apps (click one to open its app), and <b>Check for updates...</b> looks for a newer version.</p>
 
 <h2>The tabs</h2>

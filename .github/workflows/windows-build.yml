@@ -4,7 +4,7 @@ name: Windows build
 
 on:
   push:
-    paths: ["Windows/**", ".github/workflows/windows-build.yml"]
+    paths: ["Windows/**", "docs/help.html", ".github/workflows/windows-build.yml"]
   pull_request:
     paths: ["Windows/**"]
 
@@ -33,5 +33,11 @@ jobs:
           $p = Start-Process .\AutoLangSwitcher.exe -ArgumentList '--selftest', '--load-layouts' -Wait -PassThru -NoNewWindow -RedirectStandardOutput selftest.txt
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { Write-Error "$($p.ExitCode) check(s) failed"; exit 1 }
+      - name: The Help page of the download site matches the app's Help
+        shell: pwsh
+        run: |
+          Start-Process Windows\AutoLangSwitcher.exe -ArgumentList '--help-page', 'docs\help.html' -Wait -NoNewWindow
+          git diff --exit-code --stat docs/help.html
+          if ($LASTEXITCODE -ne 0) { Write-Error "Run AutoLangSwitcher.exe --help-page docs\help.html and commit it"; exit 1 }
       - name: Build the .NET 10 version
         run: dotnet build Windows/AutoLangSwitcher.csproj -c Release -f net10.0-windows
