@@ -44,12 +44,21 @@
     });
   }
 
+  function show() { root.style.visibility = ""; }
   var ready = new Promise(function (done) { document.addEventListener("DOMContentLoaded", done); });
-  // Resolves when T() can be used.
-  window.langReady = (lang ? fetch("lang/" + lang + ".json").then(function (r) { return r.json(); }) : Promise.resolve({}))
+  var loaded = (lang ? fetch("lang/" + lang + ".json").then(function (r) { return r.json(); }) : Promise.resolve({}))
     .then(function (t) { texts = t; }).catch(function () { root.lang = "en"; root.dir = "ltr"; lang = ""; });
-  Promise.all([ready, langReady]).then(function () {
-    if (lang) translate();
+  // A slow translation: after 2 seconds the page is shown in English, and translated when it arrives.
+  var late = new Promise(function (done) { setTimeout(done, 2000); });
+  // Resolves when T() can be used (it gives English while the translation is late).
+  window.langReady = Promise.race([loaded, late]);
+  var dir = root.dir;
+  langReady.then(function () {
+    if (!lang || Object.keys(texts).length) return;
+    root.dir = "ltr";
+    show();
+  });
+  ready.then(function () {
     var nav = document.createElement("nav");
     nav.className = "langs";
     nav.setAttribute("aria-label", "Language");
@@ -63,12 +72,6 @@
       nav.appendChild(a);
     });
     document.body.insertBefore(nav, document.body.firstChild);
-    if (lang) {
-      var note = document.createElement("p");
-      note.className = "ai-note";
-      note.innerHTML = T("Sorry in advance: this translation was written by AI and may contain mistakes. Found one? Please tell us.");
-      nav.after(note);
-    }
     var css = document.createElement("style");
     css.textContent = ".langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 14px 8px 0; font-size: 0.9rem; }" +
       ".langs a { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; color: inherit; text-decoration: none; }" +
@@ -77,6 +80,14 @@
       ".ai-note { text-align: center; font-size: 0.85rem; opacity: 0.8; max-width: 620px; margin: 10px auto 0; padding: 0 12px; }" +
       "code, kbd, .cmd { direction: ltr; unicode-bidi: isolate; } [dir=rtl] b, [dir=rtl] strong, [data-t] { unicode-bidi: plaintext; } #stars { unicode-bidi: isolate; }";
     document.head.appendChild(css);
-    root.style.visibility = "";
-  });
+    return loaded.then(function () {
+      if (!lang) return;
+      root.dir = dir;
+      translate();
+      var note = document.createElement("p");
+      note.className = "ai-note";
+      note.innerHTML = T("Sorry in advance: this translation was written by AI and may contain mistakes. Found one? Please tell us.");
+      nav.after(note);
+    });
+  }).then(show, show);
 })();
