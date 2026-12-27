@@ -76,7 +76,7 @@ partial class AutoLangSwitcherContext
         if (open == shown) return;
         if (!open) { CloseNiqqud(); return; }
         niqqudMarks = NiqqudMarks(hkl);
-        if (niqqudMarks.Count == 0) return;   // the older Hebrew keyboard has none on Right Alt
+        if (niqqudMarks.Count == 0) return;   // the older Hebrew keyboard
         if (niqqudChart == null)
         {
             niqqudChart = new NiqqudChart();
@@ -217,6 +217,7 @@ partial class AutoLangSwitcherContext
                 keys[s[0]].Name = s.Substring(1);
                 marks.Add(keys[s[0]]);
             }
+        if (marks.Count < 5) marks.Clear();   // the older Hebrew keyboard has a single one: not worth a chart
         return marks;
     }
 
@@ -244,7 +245,7 @@ partial class AutoLangSwitcherContext
             NiqqudPlace(new Rectangle(990, 700, 1, 20), size, screen) == new Point(700, 494), "niqqud chart: under the text cursor, or above it at the bottom of the screen");
         check(IsNiqqud('\u05B8') && IsNiqqud('\u05C1') && !IsNiqqud('\u05BE') && !IsNiqqud('\u05E9') && !IsNiqqud('\0'), "niqqud: marks are told from letters and the maqaf");
         List<NiqqudMark> marks = NiqqudMarks(he);
-        if (marks.Count > 0)   // the older Hebrew keyboard has none
+        if (marks.Count > 0)   // not the older Hebrew keyboard
         {
             uint qof = KeysOf("\u05E7", he)[0].Sc, vav = KeysOf("\u05D5", he)[0].Sc, tab = 0x0F;
             check(NiqqudOf(marks, qof, false) == '\u05B8' && NiqqudOf(marks, vav, false) == '\u05B9' && NiqqudOf(marks, vav, true) == '\u05BA' &&
