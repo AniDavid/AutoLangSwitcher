@@ -192,7 +192,7 @@ static partial class Win32
         }
         StringBuilder sb = new StringBuilder(8);
         int n = ToUnicodeEx(vk, sc, state, sb, sb.Capacity, 4 /* leave the dead-key state alone */, hkl);
-        return n == 1 ? sb[0] : '\0';
+        return n == 1 && sb.Length == 1 ? sb[0] : '\0';   // Shift+seen on Arabic (102) types a NUL, which leaves sb empty
     }
 
     // Classic password boxes only. The others (web pages, newer programs): IsPasswordFocused in Browsers.cs.
