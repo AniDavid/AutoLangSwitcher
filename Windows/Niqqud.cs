@@ -20,7 +20,7 @@ partial class AutoLangSwitcherContext
         { "ar", "ChartArabic", "Show the vowel marks chart while left Alt is held on the Arabic keyboard" },
         { "fr", "ChartFrench", "Show the chart of É, œ, «... while left Alt is held on the French keyboard" },
     };
-    readonly HashSet<string> chartsOn = new HashSet<string>();
+    readonly HashSet<string> chartsOn = new HashSet<string>(new string[] { "he", "ar", "fr" });
     NiqqudChart niqqudChart;
     readonly Timer niqqudTimer = new Timer();
     readonly NiqqudHold niqqudHold = new NiqqudHold();
@@ -35,7 +35,6 @@ partial class AutoLangSwitcherContext
     {
         for (int i = 0; i < Charts.GetLength(0); i++)
         {
-            chartsOn.Add(Charts[i, 0]);
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))

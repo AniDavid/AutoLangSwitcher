@@ -17,7 +17,7 @@ final class NiqqudChart {
     struct Mark { let char: Character, name: String, key: String }
 
     unowned let app: AppDelegate
-    private(set) var on: Set<String> = []   // languages
+    private(set) var on = Set(charts.map { $0.lang })
     private var timer: Timer?
     private var hold = Hold()
     private var presses: UInt32 = 0        // key and mouse presses counted by macOS when Option went down
