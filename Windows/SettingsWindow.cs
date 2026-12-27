@@ -369,6 +369,16 @@ partial class AutoLangSwitcherContext
         capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
         general.Controls.Add(capsBox);
 
+        if (FindLayout("he") != IntPtr.Zero)
+        {
+            CheckBox niqqudBox = new CheckBox();
+            niqqudBox.Text = "Show the niqqud chart while Right Alt is held on the Hebrew keyboard";
+            niqqudBox.AutoSize = true;
+            niqqudBox.Checked = niqqudOn;
+            niqqudBox.CheckedChanged += delegate { SetNiqqud(niqqudBox.Checked); };
+            general.Controls.Add(niqqudBox);
+        }
+
         CheckBox sitesBox = new CheckBox();
         sitesBox.Text = "Remember the language per website in browsers (the Sites tab)";
         sitesBox.AutoSize = true;
@@ -665,7 +675,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 </table>
 {IMG:sites}
 <table>
-<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
+<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, the niqqud chart, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
 <tr><td class='k'>App keys</td><td>The app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
@@ -786,6 +796,20 @@ Choose the apps on the <b>App keys</b> tab; click a box and type any part of the
 (often <kbd>Fn</kbd>+<kbd>Esc</kbd>).</li>
 <li><b>Pause</b> in the tray menu pauses the app keys too. To turn them off for good, untick <b>Open apps by holding F1 to F12</b> on the
 <b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
+</ul>
+
+<h2>Niqqud (Hebrew vowel marks)</h2>
+<p>Hold the <b>right</b> <kbd>Alt</kbd> key for half a second while the keyboard is in Hebrew: a chart shows every niqqud mark with its key.
+Let go and it closes.</p>
+<ul>
+<li>Type the letter first. Then, still holding Right Alt, press the mark's key, or click the mark in the chart.
+A letter can get two marks, for example a dagesh and a patah.</li>
+<li>Most keys are the first letter of the mark's name: <span class='he'>&#x5E4;</span> for patah, <span class='he'>&#x5E7;</span> for qamats.
+These keys are part of Windows and work without the chart too. If you know the key, press it right away and the chart stays closed.</li>
+<li>No chart? The older Hebrew keyboard has no niqqud on Right Alt. In the Windows language settings, use the keyboard called
+<b>Hebrew (Standard)</b>.</li>
+<li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on the <b>General</b> tab
+(it is there when a Hebrew keyboard is installed).</li>
 </ul>
 
 <h2>How it works</h2>

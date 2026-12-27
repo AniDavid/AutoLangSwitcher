@@ -14,16 +14,22 @@ ul { margin: 6px 0; padding-left: 22px; }
 li { margin: 3px 0; }
 </style></head><body>
 
-<h1>What's new in 1.6.3</h1>
+<h1>What's new in 1.7.0</h1>
 <div class='latest'><ul>
+<li><b>Niqqud chart:</b> hold the right <b>Alt</b> key for half a second on the Hebrew keyboard to see every niqqud mark and its key.
+Press the key, or click the mark. Turn it off on the <b>General</b> tab.</li>
+</ul></div>
+
+<h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.6.3 <span class='date'>December 25, 2026</span></h2>
+<ul>
 <li><b>App keys:</b> hold one of F1 to F12 for half a second to open an app, or bring it to the front if it is already open. A quick
 press works as usual. Choose the apps on the new <b>App keys</b> tab; <b>App keys</b> in the tray menu lists them.</li>
 <li><b>New version badge:</b> when a newer version is available, the tray icon gets a red dot until you update.</li>
 <li>The Settings window shows the keyboard icon on its taskbar button, and so does the Start menu.</li>
 <li>Bug fixes.</li>
-</ul></div>
-
-<h1 style='margin-top:26px'>Version history</h1>
+</ul>
 
 <h2>1.6.2 <span class='date'>December 22, 2026</span></h2>
 <ul>

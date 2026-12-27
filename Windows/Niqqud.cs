@@ -1,0 +1,252 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// Niqqud chart: hold Right Alt on a Hebrew keyboard and a chart shows every niqqud mark and its key. Windows itself types
+// the marks (Right Alt and the key, after the letter); this only shows them, and types a mark when it is clicked.
+// No keyboard hook: a timer looks at whether Right Alt is down.
+partial class AutoLangSwitcherContext
+{
+    bool niqqudOn = true;
+    NiqqudChart niqqudChart;
+    readonly Timer niqqudTimer = new Timer();
+    readonly NiqqudHold niqqudHold = new NiqqudHold();
+
+    void LoadNiqqudSetting()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                if (k != null) niqqudOn = Convert.ToInt32(k.GetValue("Niqqud", 1)) == 1;
+        }
+        catch (Exception ex) { Log("could not read the niqqud chart setting: " + ex.Message); }
+        niqqudTimer.Interval = 50;
+        niqqudTimer.Tick += delegate { NiqqudTick(); };
+        niqqudTimer.Enabled = niqqudOn;
+    }
+
+    void SetNiqqud(bool on)
+    {
+        niqqudOn = on;
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                k.SetValue("Niqqud", on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception ex) { Log("could not save the niqqud chart setting: " + ex.Message); }
+        niqqudTimer.Enabled = on;
+        if (!on && niqqudChart != null) niqqudChart.Hide();
+    }
+
+    void NiqqudTick()
+    {
+        bool down = !paused && Win32.IsDown(0xA5);
+        IntPtr front = down ? Win32.GetForegroundWindow() : IntPtr.Zero;
+        IntPtr hkl = down ? Win32.LayoutOf(front) : IntPtr.Zero;
+        bool open = niqqudHold.Tick(down && TwoLetter(LangOf(hkl)) == "he", down && AnyKeyDown(), Environment.TickCount);
+        bool shown = niqqudChart != null && niqqudChart.Visible;
+        if (open == shown) return;
+        if (!open) { niqqudChart.Hide(); return; }
+        List<NiqqudMark> marks = NiqqudMarks(hkl);
+        if (marks.Count == 0) return;   // the older Hebrew keyboard has none on Right Alt
+        if (niqqudChart == null)
+        {
+            niqqudChart = new NiqqudChart();
+            niqqudChart.Picked += delegate(char mark)
+            {
+                Win32.Retype(0, mark.ToString());   // lets go of Right Alt first, which also closes the chart
+                keyCount++;   // also cancels a word check still waiting to run
+                fixText = null;
+                EndRun();
+                marked = true;
+            };
+        }
+        niqqudChart.SetMarks(marks);
+        Rectangle caret, window;
+        if (Win32.CaretRect(out caret) == null)
+        {
+            // No text cursor known (WhatsApp): near the bottom of the window, above where chat programs have their message box.
+            if (!Win32.WindowRect(front, out window)) return;
+            caret = new Rectangle(window.Left + window.Width / 2, window.Bottom - niqqudChart.Height - 120, 0, 0);
+        }
+        niqqudChart.Location = NiqqudPlace(caret, niqqudChart.Size, Screen.FromRectangle(caret).WorkingArea);
+        niqqudChart.Show();
+    }
+
+    // Under the text cursor, or above it when there is no room below.
+    static Point NiqqudPlace(Rectangle caret, Size size, Rectangle screen)
+    {
+        int y = caret.Bottom + 6;
+        if (y + size.Height > screen.Bottom) y = caret.Top - size.Height - 6;
+        return new Point(Math.Max(screen.Left, Math.Min(caret.Left - size.Width / 2, screen.Right - size.Width)), Math.Max(screen.Top, y));
+    }
+
+    // A key other than Shift, Ctrl, Alt and Caps Lock, or a mouse button.
+    static bool AnyKeyDown()
+    {
+        for (int vk = 1; vk < 0xE7; vk++)
+            if ((!IsModifier((uint)vk) || vk == 0x5B || vk == 0x5C) && Win32.IsDown(vk)) return true;
+        return false;
+    }
+
+    // Hebrew niqqud and cantillation marks (not the maqaf and other punctuation between them).
+    static bool IsNiqqud(char c)
+    {
+        return c >= '\u0591' && c <= '\u05C7' && CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
+    }
+
+    // The marks in the chart's order, with their names. The key is usually the first letter of the name.
+    const string NiqqudNames = "\u05B8קמץ|\u05B7פתח|\u05B5צירי|\u05B6סגול|\u05B4חיריק|\u05B9חולם|\u05BBקובוץ|\u05B0שווא|\u05BCדגש|" +
+        "\u05C1שין ימנית|\u05C2שין שמאלית|\u05B2חטף פתח|\u05B1חטף סגול|\u05B3חטף קמץ|\u05BAחולם חסר|\u05C7קמץ קטן|\u05BDמתג|\u05BFרפה";
+
+    // The marks a keyboard types with Right Alt, and with Right Alt+Shift.
+    static List<NiqqudMark> NiqqudMarks(IntPtr hkl)
+    {
+        Dictionary<char, string> keys = new Dictionary<char, string>();
+        foreach (bool shift in new bool[] { false, true })
+            for (uint sc = 2; sc <= 0x35; sc++)
+            {
+                uint vk = Win32.MapVirtualKeyEx(sc, 3, hkl);
+                char c = vk == 0 ? '\0' : Win32.CharOf(vk, sc, shift, true, false, hkl);
+                if (IsNiqqud(c) && !keys.ContainsKey(c)) keys[c] = (shift ? "Shift\n" : "") + KeyLabel(vk, Win32.CharOf(vk, sc, false, false, false, hkl));
+            }
+        List<NiqqudMark> marks = new List<NiqqudMark>();
+        foreach (string s in NiqqudNames.Split('|'))
+            if (keys.ContainsKey(s[0])) marks.Add(new NiqqudMark { Mark = s[0], Name = s.Substring(1), Key = keys[s[0]] });
+        return marks;
+    }
+
+    // What is printed on the key: its Hebrew letter, or else its English one (the Hebrew keyboard types "/" with Q).
+    static string KeyLabel(uint vk, char typed)
+    {
+        if (char.IsLetter(typed)) return typed.ToString();
+        if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return ((char)vk).ToString();
+        return vk == 0xDB ? "[" : vk == 0xDD ? "]" : vk == 0xDC ? "\\" : typed.ToString();   // [ and ] type each other
+    }
+
+    static void NiqqudSelfTest(Action<bool, string> check, IntPtr he)
+    {
+        NiqqudHold h = new NiqqudHold();
+        check(!h.Tick(true, false, 0) && !h.Tick(true, false, 400) && h.Tick(true, false, 500) && h.Tick(true, true, 600) && !h.Tick(false, false, 700),
+            "niqqud chart: opens after half a second of Right Alt, stays while marks are typed, closes on release");
+        check(!h.Tick(true, false, 1000) && !h.Tick(true, true, 1200) && !h.Tick(true, false, 2000) && !h.Tick(false, false, 2100) &&
+            !h.Tick(true, false, 2200) && h.Tick(true, false, 2700), "niqqud chart: a key pressed quickly keeps it closed until Right Alt is released");
+        Rectangle screen = new Rectangle(0, 0, 1000, 800);
+        Size size = new Size(300, 200);
+        check(NiqqudPlace(new Rectangle(500, 100, 1, 20), size, screen) == new Point(350, 126) &&
+            NiqqudPlace(new Rectangle(990, 700, 1, 20), size, screen) == new Point(700, 494), "niqqud chart: under the text cursor, or above it at the bottom of the screen");
+        check(IsNiqqud('\u05B8') && IsNiqqud('\u05C1') && !IsNiqqud('\u05BE') && !IsNiqqud('\u05E9') && !IsNiqqud('\0'), "niqqud: marks are told from letters and the maqaf");
+        List<NiqqudMark> marks = NiqqudMarks(he);
+        if (marks.Count > 0)   // the older Hebrew keyboard has none
+            check(marks.Exists(delegate(NiqqudMark m) { return m.Mark == '\u05B7' && m.Key == "פ"; }) && marks.Exists(delegate(NiqqudMark m) { return m.Mark == '\u05C1' && m.Key == "W"; }),
+                "niqqud chart: " + marks.Count + " marks read from the Hebrew keyboard, patah on pe and the shin dot on W");
+    }
+}
+
+class NiqqudMark { public char Mark; public string Name, Key; }
+
+// Decides from the state of Right Alt whether the chart is open.
+class NiqqudHold
+{
+    bool held, open, spoiled;
+    int since;
+
+    public bool Tick(bool down, bool otherKey, int now)
+    {
+        if (!down) return held = open = spoiled = false;
+        if (!held) { held = true; since = now; }
+        if (!open && otherKey) spoiled = true;   // already typing a mark (or another shortcut): no chart needed
+        if (!spoiled && unchecked(now - since) >= 500) open = true;
+        return open;
+    }
+}
+
+// The chart window: topmost, never takes focus. A click picks a mark.
+class NiqqudChart : Form
+{
+    const int Columns = 6, CellW = 84, CellH = 74, Gap = 8;
+    readonly float scale;
+    List<NiqqudMark> marks = new List<NiqqudMark>();
+    public event Action<char> Picked;
+
+    public NiqqudChart()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        DoubleBuffered = true;
+        BackColor = Color.White;
+        Cursor = Cursors.Hand;
+        using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
+    }
+
+    public void SetMarks(List<NiqqudMark> value)
+    {
+        marks = value;
+        int rows = (marks.Count + Columns - 1) / Columns;
+        Size = new Size((int)((Columns * CellW + 2 * Gap) * scale), (int)((rows * CellH + 2 * Gap) * scale));
+        Invalidate();
+    }
+
+    // Right to left, like Hebrew.
+    RectangleF Cell(int i)
+    {
+        return new RectangleF((Gap + (Columns - 1 - i % Columns) * CellW) * scale, (Gap + i / Columns * CellH) * scale, CellW * scale, CellH * scale);
+    }
+
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= 0x80 | 0x08000000;   // WS_EX_TOOLWINDOW (no Alt+Tab) | WS_EX_NOACTIVATE
+            return cp;
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; }   // WM_MOUSEACTIVATE: MA_NOACTIVATE
+        base.WndProc(ref m);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        for (int i = 0; i < marks.Count; i++)
+            if (e.Button == MouseButtons.Left && Cell(i).Contains(e.Location)) { Picked(marks[i].Mark); return; }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        using (Font big = new Font("Segoe UI", 26 * scale, GraphicsUnit.Pixel))
+        using (Font key = new Font("Segoe UI", 13 * scale, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font small = new Font("Segoe UI", 11 * scale, GraphicsUnit.Pixel))
+        using (Pen border = new Pen(Color.FromArgb(150, 150, 150)))
+        using (Brush blue = new SolidBrush(Color.FromArgb(26, 95, 180)))
+        using (Brush gray = new SolidBrush(Color.FromArgb(90, 90, 90)))
+        using (StringFormat mid = new StringFormat())
+        {
+            mid.Alignment = mid.LineAlignment = StringAlignment.Center;
+            mid.FormatFlags = StringFormatFlags.NoWrap;
+            g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
+            for (int i = 0; i < marks.Count; i++)
+            {
+                NiqqudMark m = marks[i];
+                RectangleF c = Cell(i);
+                // The shin and sin dots only go on a shin.
+                string letter = m.Mark == '\u05C1' || m.Mark == '\u05C2' ? "ש" : m.Mark == '\u05BA' ? "ו" : "ב";
+                g.DrawString(letter + m.Mark, big, Brushes.Black, new RectangleF(c.X + c.Width / 2, c.Y, c.Width / 2, 48 * scale), mid);
+                g.DrawString(m.Key, key, blue, new RectangleF(c.X, c.Y, c.Width / 2, 48 * scale), mid);
+                g.DrawString(m.Name, small, gray, new RectangleF(c.X, c.Y + 48 * scale, c.Width, 18 * scale), mid);
+            }
+        }
+    }
+}
