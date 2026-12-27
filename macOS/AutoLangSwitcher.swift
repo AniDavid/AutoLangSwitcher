@@ -199,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     lazy var smart = SmartSwitch(app: self)
     lazy var appKeys = AppKeys(app: self)
+    lazy var niqqud = NiqqudChart(app: self)
 
     func launchAgentURL(_ label: String) -> URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -230,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSUpdateDynamicServices()
         smart.load()
         appKeys.load()
+        niqqud.load()
         startUpdateChecks()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
@@ -921,6 +923,12 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
         updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
         let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
+        if SmartSwitch.keyboardLayouts().contains(where: NiqqudChart.isHebrew) {
+            let box = NSButton(checkboxWithTitle: "Show the niqqud chart while Option is held on the Hebrew keyboard",
+                               target: self, action: #selector(niqqudBoxClicked(_:)))
+            box.state = niqqud.on ? .on : .off
+            stack.insertArrangedSubview(box, at: 4)   // after the Caps Lock one
+        }
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -1475,7 +1483,7 @@ extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
         if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()
-                                                                       + AppKeys.selfTest() + AppDelegate.updateSelfTest()) }
+                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--help-page" {
             do { try AppDelegate.saveHelpPage(to: args[2]) } catch {

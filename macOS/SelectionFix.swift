@@ -101,10 +101,11 @@ extension SmartSwitch {
     // letters (the current one on a tie), to the one giving the most real words. Nil if nothing changes.
     static func convertSelection(_ text: String, _ layouts: [KeyLayout], current: KeyLayout?) -> (text: String, to: KeyLayout)? {
         let maps = layouts.map { keyMap($0) }
+        let bare = NiqqudChart.withoutNiqqud(text)   // a letter with its marks is one character, which no key types
         var from: Int?
         var most = 0
         for (i, l) in layouts.enumerated() {
-            let n = text.prefix(1000).filter { $0.isLetter && maps[i][$0] != nil }.count
+            let n = bare.prefix(1000).filter { $0.isLetter && maps[i][$0] != nil }.count
             if n > most || (n == most && n > 0 && l.id == current?.id) {
                 most = n
                 from = i
@@ -114,7 +115,7 @@ extension SmartSwitch {
         var best: (text: String, to: KeyLayout, words: Int)?
         for l in layouts where twoLetter(l.lang) != twoLetter(layouts[f].lang) {
             var out = ""
-            for ch in text {
+            for ch in NiqqudChart.isHebrew(layouts[f]) ? bare : text {
                 if ch.isWhitespace { out.append(ch); continue }   // line breaks and tabs stay
                 if let k = maps[f][ch], let c = char(k, l) { out.append(c) } else { out.append(ch) }
             }
@@ -138,6 +139,8 @@ extension SmartSwitch {
               "selected English typed on the Hebrew keyboard becomes English again")
         check(convertSelection("akuo\n\takuo", both, current: he)?.text == shalom + "\n\t" + shalom,
               "line breaks and tabs are kept, and the layout is found from the letters")
+        check(convertSelection("\u{05D9}\u{05E7}\u{05B8}\u{05DA}\u{05BC}\u{05DA}\u{05DD}", both, current: he)?.text == "hello",
+              "niqqud marks are dropped when the selection becomes English")
         check(convertSelection("123 !?", both, current: en) == nil, "a selection without letters is left alone")
     }
 }
