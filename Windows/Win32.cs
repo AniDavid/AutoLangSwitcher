@@ -230,6 +230,37 @@ static partial class Win32
         SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // Types a character while Left Alt is held (the niqqud chart): Alt and Shift are let go for it, then pressed again.
+    // The unassigned key 0xE8 around it keeps Windows from taking Alt (or Alt+Shift) alone for the menu or language key.
+    public static void TypeHoldingAlt(char c)
+    {
+        List<INPUT> inputs = new List<INPUT>();
+        List<ushort> held = new List<ushort>();
+        foreach (ushort m in new ushort[] { 0xA0, 0xA1, 0xA4 }) if (IsDown(m)) held.Add(m);
+        AddUnassigned(inputs);
+        foreach (ushort m in held) inputs.Add(Key(m, (char)MapVirtualKey(m, 0), KEYEVENTF_KEYUP));
+        inputs.Add(Key(0, c, KEYEVENTF_UNICODE));
+        inputs.Add(Key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+        foreach (ushort m in held) inputs.Add(Key(m, (char)MapVirtualKey(m, 0), 0));
+        AddUnassigned(inputs);
+        SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    // Lets go of Left Alt without opening the program's menu bar. False if Windows refused.
+    public static bool ReleaseAlt()
+    {
+        List<INPUT> inputs = new List<INPUT>();
+        AddUnassigned(inputs);
+        inputs.Add(Key(0xA4, (char)MapVirtualKey(0xA4, 0), KEYEVENTF_KEYUP));
+        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT))) == inputs.Count;
+    }
+
+    static void AddUnassigned(List<INPUT> inputs)
+    {
+        inputs.Add(Key(0xE8, '\0', 0));
+        inputs.Add(Key(0xE8, '\0', KEYEVENTF_KEYUP));
+    }
+
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
 
     // Ctrl and a key (Ctrl+C, Ctrl+V), with the modifiers still held let go first (Ctrl+Shift+C would be another command).

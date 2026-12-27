@@ -372,7 +372,7 @@ partial class AutoLangSwitcherContext
         if (FindLayout("he") != IntPtr.Zero)
         {
             CheckBox niqqudBox = new CheckBox();
-            niqqudBox.Text = "Show the niqqud chart while Right Alt is held on the Hebrew keyboard";
+            niqqudBox.Text = "Show the niqqud chart while Alt is held on the Hebrew keyboard";
             niqqudBox.AutoSize = true;
             niqqudBox.Checked = niqqudOn;
             niqqudBox.CheckedChanged += delegate { SetNiqqud(niqqudBox.Checked); };

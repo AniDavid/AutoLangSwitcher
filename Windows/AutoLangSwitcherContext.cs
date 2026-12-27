@@ -149,6 +149,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         saveTimer.Stop();
         updateTimer.Stop();
         niqqudTimer.Stop();
+        CloseNiqqud();
         if (dirty) Save();
         if (settingsForm != null) settingsForm.Close();
         tray.Visible = false;
