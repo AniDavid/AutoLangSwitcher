@@ -10,6 +10,8 @@ using Microsoft.Win32;
 // types the marks (after the letter). With Left Alt a key would be the program's shortcut, so while the chart is open this
 // catches the chart's keys and types the marks: the keyboard hook exists only then. The program is told that Alt was let go
 // as the chart opens, or it would show its menu or (Office) the ribbon's letters. A click types a mark with either Alt.
+// The same chart, with Left Alt only, shows the vowel marks on Arabic keyboards (which have them on Shift) and on French
+// ones the characters they can't type, such as É and œ (Right Alt types @ and # there).
 partial class AutoLangSwitcherContext
 {
     bool niqqudOn = true;
@@ -21,7 +23,7 @@ partial class AutoLangSwitcherContext
     IntPtr niqqudHook = IntPtr.Zero;
     uint niqqudKeyDown;              // scan code of the caught key still held down
     bool niqqudAlt;                  // Left Alt is held, as far as the user is concerned
-    IntPtr niqqudFront;              // the window the chart was opened for
+    IntPtr niqqudFront, niqqudLayout;   // the window and keyboard the chart was opened for
 
     void LoadNiqqudSetting()
     {
@@ -62,7 +64,7 @@ partial class AutoLangSwitcherContext
         {
             // Open with Left Alt. Another window (also the lock screen, where letting go of Alt isn't seen) closes it.
             IntPtr now = Win32.GetForegroundWindow();
-            if (niqqudAlt && !paused && now == niqqudFront && TwoLetter(LangOf(Win32.LayoutOf(now))) == "he") return;
+            if (niqqudAlt && !paused && now == niqqudFront && Win32.LayoutOf(now) == niqqudLayout) return;
             niqqudHold.Close();
             CloseNiqqud();
             return;
@@ -71,22 +73,27 @@ partial class AutoLangSwitcherContext
         bool down = !paused && (left || Win32.IsDown(0xA5));
         IntPtr front = down ? Win32.GetForegroundWindow() : IntPtr.Zero;
         IntPtr hkl = down ? Win32.LayoutOf(front) : IntPtr.Zero;
-        bool open = niqqudHold.Tick(down && TwoLetter(LangOf(hkl)) == "he", down && (AnyKeyDown() || (left && Win32.IsDown(0x10))), Environment.TickCount);
+        string lang = down ? TwoLetter(LangOf(hkl)) : "";
+        bool open = niqqudHold.Tick(lang == "he" || (left && (lang == "ar" || lang == "fr")), down && (AnyKeyDown() || (left && Win32.IsDown(0x10))), Environment.TickCount);
         bool shown = niqqudChart != null && niqqudChart.Visible;
         if (open == shown) return;
         if (!open) { CloseNiqqud(); return; }
-        niqqudMarks = NiqqudMarks(hkl);
-        if (niqqudMarks.Count == 0) return;   // the older Hebrew keyboard
+        niqqudMarks = ChartMarks(hkl);
+        if (niqqudMarks.Count == 0)   // the older Hebrew keyboard, or a French one that types them all
+        {
+            niqqudHold.Close();
+            return;
+        }
         if (niqqudChart == null)
         {
             niqqudChart = new NiqqudChart();
             niqqudChart.Picked += delegate(char mark)
             {
-                Log("niqqud mark clicked, typed into " + (Win32.ResolveExe(Win32.GetForegroundWindow()) ?? "?"));
+                Log("chart: mark clicked, typed into " + (Win32.ResolveExe(Win32.GetForegroundWindow()) ?? "?"));
                 TypeNiqqud(mark);
             };
         }
-        niqqudChart.SetMarks(niqqudMarks);
+        niqqudChart.SetMarks(niqqudMarks, lang != "fr");
         Rectangle caret, window;
         if (Win32.CaretRect(out caret) == null)
         {
@@ -95,15 +102,16 @@ partial class AutoLangSwitcherContext
             caret = new Rectangle(window.Left + window.Width / 2, window.Bottom - niqqudChart.Height - 120, 0, 0);
         }
         niqqudChart.Location = NiqqudPlace(caret, niqqudChart.Size, Screen.FromRectangle(caret).WorkingArea);
-        if (left && !CatchNiqqudKeys(front)) return;
+        if (left && !CatchNiqqudKeys(front, hkl)) return;
         niqqudChart.Show();
     }
 
-    bool CatchNiqqudKeys(IntPtr front)
+    bool CatchNiqqudKeys(IntPtr front, IntPtr hkl)
     {
         niqqudKeyDown = 0;
         niqqudAlt = true;
         niqqudFront = front;
+        niqqudLayout = hkl;
         niqqudProc = OnNiqqudHook;
         niqqudHook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, niqqudProc, Win32.GetModuleHandle(null), 0);
         if (niqqudHook == IntPtr.Zero) Log("niqqud chart: left Alt FAILED to start");
@@ -119,7 +127,7 @@ partial class AutoLangSwitcherContext
         keyCount++;   // also cancels a word check still waiting to run
         fixText = null;
         EndRun();
-        marked = true;
+        marked = !char.IsPunctuation(mark);   // a word may start after «
     }
 
     IntPtr OnNiqqudHook(int nCode, IntPtr wParam, IntPtr lParam)
@@ -168,7 +176,8 @@ partial class AutoLangSwitcherContext
 
     static char NiqqudOf(List<NiqqudMark> marks, uint sc, bool shift)
     {
-        foreach (NiqqudMark m in marks) if (m.Sc == sc && m.Shift == shift) return m.Mark;
+        // Arabic: Shift is how the keyboard itself types the mark; with Alt it isn't needed.
+        foreach (NiqqudMark m in marks) if (m.Sc == sc && (m.Shift == shift || IsArabicMark(m.Mark))) return m.Mark;
         return '\0';
     }
 
@@ -194,37 +203,89 @@ partial class AutoLangSwitcherContext
         return c >= '\u0591' && c <= '\u05C7' && CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
     }
 
+    static bool IsArabicMark(char c)
+    {
+        return (c >= '\u064B' && c <= '\u0652') || c == '\u0670';
+    }
+
+    const string ArabicNames = "\u064Eفتحة|\u064Fضمة|\u0650كسرة|\u0652سكون|\u064Bتنوين فتح|\u064Cتنوين ضم|\u064Dتنوين كسر|\u0651شدة|\u0670ألف خنجرية";
+
+    // The character, the one whose key types it in the chart, and its name.
+    const string FrenchNames = "ÉéE aigu|ÈèE grave|ÀàA grave|ÇçC cédille|ÙùU grave|œoe dans l’o|ŒOe dans l’o|æae dans l’a|ÆAe dans l’a|«<ouvrant|»>fermant";
+
+    // The chart of a keyboard; empty if it needs none.
+    static List<NiqqudMark> ChartMarks(IntPtr hkl)
+    {
+        string lang = TwoLetter(LangOf(hkl));
+        return lang == "he" ? NiqqudMarks(hkl) : lang == "ar" ? ReadMarks(hkl, false, IsArabicMark, ArabicNames) : lang == "fr" ? FrenchMarks(hkl) : new List<NiqqudMark>();
+    }
+
+    // What the setting's text says about the installed keyboards that have a chart.
+    static string ChartKinds()
+    {
+        List<string> kinds = new List<string>();
+        foreach (IntPtr hkl in Win32.Layouts())
+        {
+            if (ChartMarks(hkl).Count == 0) continue;
+            string lang = TwoLetter(LangOf(hkl)), kind = lang == "he" ? "niqqud on Hebrew" : lang == "ar" ? "vowel marks on Arabic" : "É, œ, « on French";
+            if (!kinds.Contains(kind)) kinds.Add(kind);
+        }
+        return string.Join("; ", kinds.ToArray());
+    }
+
+    // Only what the keyboard has no key for: the newer French keyboards type all of these themselves. Skipped too when
+    // there is no key to put it on (Canadian: è is typed with an accent key, which also gives È).
+    static List<NiqqudMark> FrenchMarks(IntPtr hkl)
+    {
+        List<NiqqudMark> marks = new List<NiqqudMark>();
+        foreach (string s in FrenchNames.Split('|'))
+        {
+            Stroke? k = KeyOf(s[1], hkl);
+            if (k == null || k.Value.AltGr || KeyOf(s[0], hkl) != null) continue;
+            Stroke key = k.Value;
+            marks.Add(new NiqqudMark { Mark = s[0], Name = s.Substring(2), Sc = key.Sc, Shift = key.Shift,
+                Key = (key.Shift ? "Shift\n" : "") + KeyLabel(key.Vk, Win32.CharOf(key.Vk, key.Sc, false, false, false, hkl)) });
+        }
+        return marks;
+    }
+
     // The marks in the chart's order, with their names. The key is usually the first letter of the name.
     const string NiqqudNames = "\u05B8קמץ|\u05B7פתח|\u05B5צירי|\u05B6סגול|\u05B4חיריק|\u05B9חולם|\u05BBקובוץ|\u05B0שווא|\u05BCדגש|" +
         "\u05C1שין ימנית|\u05C2שין שמאלית|\u05B2חטף פתח|\u05B1חטף סגול|\u05B3חטף קמץ|\u05BAחולם חסר|\u05C7קמץ קטן|\u05BDמתג|\u05BFרפה";
 
-    // The marks a keyboard types with Right Alt, and with Right Alt+Shift.
     static List<NiqqudMark> NiqqudMarks(IntPtr hkl)
+    {
+        List<NiqqudMark> marks = ReadMarks(hkl, true, IsNiqqud, NiqqudNames);
+        if (marks.Count < 5) marks.Clear();   // the older Hebrew keyboard has a single one: not worth a chart
+        return marks;
+    }
+
+    // The marks a keyboard types, alone or with Shift, and with or without Right Alt.
+    static List<NiqqudMark> ReadMarks(IntPtr hkl, bool altGr, Predicate<char> isMark, string names)
     {
         Dictionary<char, NiqqudMark> keys = new Dictionary<char, NiqqudMark>();
         foreach (bool shift in new bool[] { false, true })
             for (uint sc = 2; sc <= 0x35; sc++)
             {
                 uint vk = Win32.MapVirtualKeyEx(sc, 3, hkl);
-                char c = vk == 0 ? '\0' : Win32.CharOf(vk, sc, shift, true, false, hkl);
-                if (IsNiqqud(c) && !keys.ContainsKey(c))
+                char c = vk == 0 ? '\0' : Win32.CharOf(vk, sc, shift, altGr, false, hkl);
+                if (isMark(c) && !keys.ContainsKey(c))
                     keys[c] = new NiqqudMark { Mark = c, Sc = sc, Shift = shift, Key = (shift ? "Shift\n" : "") + KeyLabel(vk, Win32.CharOf(vk, sc, false, false, false, hkl)) };
             }
         List<NiqqudMark> marks = new List<NiqqudMark>();
-        foreach (string s in NiqqudNames.Split('|'))
+        foreach (string s in names.Split('|'))
             if (keys.ContainsKey(s[0]))
             {
                 keys[s[0]].Name = s.Substring(1);
                 marks.Add(keys[s[0]]);
             }
-        if (marks.Count < 5) marks.Clear();   // the older Hebrew keyboard has a single one: not worth a chart
         return marks;
     }
 
-    // What is printed on the key: its Hebrew letter, or else its English one (the Hebrew keyboard types "/" with Q).
+    // What is printed on the key: its letter, or else its English one (the Hebrew keyboard types "/" with Q).
     static string KeyLabel(uint vk, char typed)
     {
-        if (char.IsLetter(typed)) return typed.ToString();
+        if (char.IsLetter(typed)) return typed < 128 ? char.ToUpperInvariant(typed).ToString() : typed.ToString();
         if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return ((char)vk).ToString();
         return vk == 0xDB ? "[" : vk == 0xDD ? "]" : vk == 0xDC ? "\\" : typed.ToString();   // [ and ] type each other
     }
@@ -254,6 +315,26 @@ partial class AutoLangSwitcherContext
                 "niqqud chart: " + marks.Count + " marks read from the Hebrew keyboard, patah on pe and the shin dot on W");
         }
     }
+
+    // On a PC without these keyboards (the GitHub build machine), loads them for this session.
+    public static int ChartSelfTest(System.IO.TextWriter o)
+    {
+        int fails = 0;
+        foreach (string t in new string[] { "00000401 8 101", "00010401 8 102", "00020401 8 102 AZERTY", "0000040C 11 legacy AZERTY", "0000080C 11 Belgian", "0001040C 0 standard AZERTY", "0002040C 0 BEPO", "0000100C 10 Swiss", "00001009 4 Canadian" })
+        {
+            string[] p = t.Split(new char[] { ' ' }, 3);
+            IntPtr hkl = Win32.LoadKeyboardLayout(p[0], 0x80);   // KLF_NOTELLSHELL
+            List<NiqqudMark> marks = ChartMarks(hkl);
+            string list = "";
+            foreach (NiqqudMark m in marks) list += " " + ((int)m.Mark).ToString("X4") + "=" + m.Sc.ToString("X2") + (m.Shift ? "+Shift" : "");
+            bool ok = marks.Count == int.Parse(p[1]);
+            if (ok && p[0].EndsWith("0401")) ok = NiqqudOf(marks, 0x10, false) == '\u064E' && NiqqudOf(marks, 0x10, true) == '\u064E' && NiqqudOf(marks, 0x0F, false) == '\0';
+            if (ok && p[0] == "0000040C") ok = NiqqudOf(marks, 0x03, false) == 'É' && NiqqudOf(marks, 0x18, false) == 'œ' && NiqqudOf(marks, 0x18, true) == 'Œ' && NiqqudOf(marks, 0x56, false) == '«';
+            o.WriteLine((ok ? "ok    " : "FAIL  ") + "chart of " + LangOf(hkl) + " " + p[2] + ": " + marks.Count + list);
+            if (!ok) fails++;
+        }
+        return fails;
+    }
 }
 
 class NiqqudMark { public char Mark; public string Name, Key; public uint Sc; public bool Shift; }
@@ -280,7 +361,9 @@ class NiqqudHold
 // The chart window: topmost, never takes focus. A click picks a mark.
 class NiqqudChart : Form
 {
-    const int Columns = 6, CellW = 84, CellH = 74, Gap = 8;
+    const int CellW = 84, CellH = 74, Gap = 8;
+    int columns = 6;
+    bool rightToLeft;
     readonly float scale;
     List<NiqqudMark> marks = new List<NiqqudMark>();
     public event Action<char> Picked;
@@ -297,18 +380,20 @@ class NiqqudChart : Form
         using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
     }
 
-    public void SetMarks(List<NiqqudMark> value)
+    public void SetMarks(List<NiqqudMark> value, bool rtl)
     {
         marks = value;
-        int rows = (marks.Count + Columns - 1) / Columns;
-        Size = new Size((int)((Columns * CellW + 2 * Gap) * scale), (int)((rows * CellH + 2 * Gap) * scale));
+        rightToLeft = rtl;
+        columns = marks.Count <= 8 ? 4 : 6;
+        int rows = (marks.Count + columns - 1) / columns;
+        Size = new Size((int)((columns * CellW + 2 * Gap) * scale), (int)((rows * CellH + 2 * Gap) * scale));
         Invalidate();
     }
 
-    // Right to left, like Hebrew.
     RectangleF Cell(int i)
     {
-        return new RectangleF((Gap + (Columns - 1 - i % Columns) * CellW) * scale, (Gap + i / Columns * CellH) * scale, CellW * scale, CellH * scale);
+        int column = rightToLeft ? columns - 1 - i % columns : i % columns;
+        return new RectangleF((Gap + column * CellW) * scale, (Gap + i / columns * CellH) * scale, CellW * scale, CellH * scale);
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }
@@ -355,7 +440,7 @@ class NiqqudChart : Form
                 NiqqudMark m = marks[i];
                 RectangleF c = Cell(i);
                 // The shin and sin dots only go on a shin.
-                string letter = m.Mark == '\u05C1' || m.Mark == '\u05C2' ? "ש" : m.Mark == '\u05BA' ? "ו" : "ב";
+                string letter = char.GetUnicodeCategory(m.Mark) != UnicodeCategory.NonSpacingMark ? "" : m.Mark >= '\u0600' ? "ب" : m.Mark == '\u05C1' || m.Mark == '\u05C2' ? "ש" : m.Mark == '\u05BA' ? "ו" : "ב";
                 g.DrawString(letter + m.Mark, big, Brushes.Black, new RectangleF(c.X + c.Width / 2, c.Y, c.Width / 2, 48 * scale), mid);
                 g.DrawString(m.Key, key, blue, new RectangleF(c.X, c.Y, c.Width / 2, 48 * scale), mid);
                 g.DrawString(m.Name, small, gray, new RectangleF(c.X, c.Y + 48 * scale, c.Width, 18 * scale), mid);

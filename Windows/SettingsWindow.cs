@@ -369,10 +369,11 @@ partial class AutoLangSwitcherContext
         capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
         general.Controls.Add(capsBox);
 
-        if (FindLayout("he") != IntPtr.Zero)
+        string charts = ChartKinds();
+        if (charts != "")
         {
             CheckBox niqqudBox = new CheckBox();
-            niqqudBox.Text = "Show the niqqud chart while Alt is held on the Hebrew keyboard";
+            niqqudBox.Text = "Show a chart while Alt is held: " + charts;
             niqqudBox.AutoSize = true;
             niqqudBox.Checked = niqqudOn;
             niqqudBox.CheckedChanged += delegate { SetNiqqud(niqqudBox.Checked); };
