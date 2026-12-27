@@ -44,7 +44,10 @@ static class Program
             if (HasArg(args, "--load-layouts"))
                 foreach (string klid in new string[] { "00000409", "0000040D" })
                     Win32.LoadKeyboardLayout(klid, 0x80);   // KLF_NOTELLSHELL
-            Environment.Exit(AutoLangSwitcherContext.SmartSelfTest(Console.Out));
+            int fails = AutoLangSwitcherContext.SmartSelfTest(Console.Out);
+            // After the typing tests, which more keyboards would change.
+            if (HasArg(args, "--load-layouts")) fails += AutoLangSwitcherContext.ChartSelfTest(Console.Out);
+            Environment.Exit(fails);
             return;
         }
 

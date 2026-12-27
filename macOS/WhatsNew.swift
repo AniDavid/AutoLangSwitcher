@@ -12,7 +12,17 @@ extension AppDelegate {
         li { margin: 2px 0; }
         </style></head><body>
 
-        <h1>What's new in 1.6.3</h1>
+        <h1>What's new in 1.7.0</h1>
+        <ul>
+        <li><b>Niqqud chart:</b> hold <b>Option</b> for half a second on the Hebrew keyboard to see every niqqud mark and its key.
+        Press the key, or click the mark (a click needs the Accessibility permission). Turn it off on the <b>General</b> tab.</li>
+        <li><b>Arabic and French charts:</b> the same for the Arabic vowel marks and for French characters that aren't printed on the keys, such
+        as É and œ. These two are new: please tell us if something is wrong.</li>
+        </ul>
+
+        <h1>Version history</h1>
+
+        <h2>1.6.3 <span class='date'>December 25, 2026</span></h2>
         <ul>
         <li><b>App keys:</b> hold one of F1 to F12 (with fn, if your F keys change the brightness and volume) for half a second to open an
         app, or bring it to the front if it is already open. A quick press works as usual. Choose the apps on the new <b>App keys</b> tab;
@@ -21,8 +31,6 @@ extension AppDelegate {
         version is available, the menu bar icon gets a red dot until you update.</li>
         <li>Bug fixes.</li>
         </ul>
-
-        <h1>Version history</h1>
 
         <h2>1.6.2 <span class='date'>December 22, 2026</span></h2>
         <ul>

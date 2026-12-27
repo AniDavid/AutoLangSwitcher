@@ -369,14 +369,16 @@ partial class AutoLangSwitcherContext
         capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
         general.Controls.Add(capsBox);
 
-        if (FindLayout("he") != IntPtr.Zero)
+        for (int i = 0; i < Charts.GetLength(0); i++)
         {
-            CheckBox niqqudBox = new CheckBox();
-            niqqudBox.Text = "Show the niqqud chart while Alt is held on the Hebrew keyboard";
-            niqqudBox.AutoSize = true;
-            niqqudBox.Checked = niqqudOn;
-            niqqudBox.CheckedChanged += delegate { SetNiqqud(niqqudBox.Checked); };
-            general.Controls.Add(niqqudBox);
+            if (!HasChart(Charts[i, 0])) continue;
+            int chart = i;
+            CheckBox chartBox = new CheckBox();
+            chartBox.Text = Charts[i, 2];
+            chartBox.AutoSize = true;
+            chartBox.Checked = chartsOn.Contains(Charts[i, 0]);
+            chartBox.CheckedChanged += delegate { SetChart(chart, chartBox.Checked); };
+            general.Controls.Add(chartBox);
         }
 
         CheckBox sitesBox = new CheckBox();
@@ -675,7 +677,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 </table>
 {IMG:sites}
 <table>
-<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, the niqqud chart, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
+<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, the niqqud, Arabic and French charts, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
 <tr><td class='k'>App keys</td><td>The app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
@@ -812,6 +814,21 @@ With the <b>right</b> Alt these keys are part of Windows and work without the ch
 <li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on the <b>General</b> tab
 (it is there when a Hebrew keyboard is installed).</li>
 </ul>
+
+<h2>Arabic vowel marks and French characters</h2>
+<p>Arabic and French keyboards have a chart too, with the <b>left</b> Alt only: hold it for half a second, then press the key shown or
+click a character.</p>
+<ul>
+<li><b>Arabic:</b> fatha, damma, kasra, sukun, tanwin and shadda. Type the letter first. While the chart is open you don't need Shift.
+Without the chart, the keyboard types the same marks with <kbd>Shift</kbd> and the key shown.</li>
+<li><b>French:</b> the characters your keyboard has no key for, such as &#201;, &#192;, &#199;, &#339;, &#171; and &#187;. The newer French
+keyboards (Standard AZERTY and B&#201;PO) type them all, so they have no chart.</li>
+<li>The right Alt works as usual: on French keyboards it types @ and #.</li>
+<li>To turn a chart off, untick it on the <b>General</b> tab. Each language has its own box, shown when its keyboard is installed.</li>
+</ul>
+<p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name is
+wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say which
+keyboard you use.</p>
 
 <h2>How it works</h2>
 <ol>

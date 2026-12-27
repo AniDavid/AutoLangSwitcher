@@ -199,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     lazy var smart = SmartSwitch(app: self)
     lazy var appKeys = AppKeys(app: self)
+    lazy var niqqud = NiqqudChart(app: self)
 
     func launchAgentURL(_ label: String) -> URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -230,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSUpdateDynamicServices()
         smart.load()
         appKeys.load()
+        niqqud.load()
         startUpdateChecks()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
@@ -921,6 +923,15 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
         updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
         let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
+        let withChart = Set(SmartSwitch.keyboardLayouts().filter { !NiqqudChart.marks($0).isEmpty }.map(NiqqudChart.chartLang))
+        var row = 4   // after the Caps Lock one
+        for (i, chart) in NiqqudChart.charts.enumerated() where withChart.contains(chart.lang) {
+            let box = NSButton(checkboxWithTitle: chart.text, target: self, action: #selector(chartBoxClicked(_:)))
+            box.tag = i
+            box.state = niqqud.on.contains(chart.lang) ? .on : .off
+            stack.insertArrangedSubview(box, at: row)
+            row += 1
+        }
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
@@ -1317,7 +1328,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         </ul>
         {IMG:sites}
         <ul>
-        <li><b>General:</b> pause it, start it when you log in, check for updates, the Caps Lock badge, websites in browsers, and Smart Keyboard Auto Switch.</li>
+        <li><b>General:</b> pause it, start it when you log in, check for updates, the Caps Lock badge, the niqqud, Arabic and French charts, websites in browsers, and Smart Keyboard Auto Switch.</li>
         <li><b>Smart switch off:</b> the apps where Smart Keyboard Auto Switch stays off, by bundle id (<code>com.jetbrains.*</code> matches a family).</li>
         <li><b>Words:</b> words to leave alone, and your own words (see <b>Smart Keyboard Auto Switch</b> below).</li>
         <li><b>App keys:</b> the app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</li>
@@ -1432,6 +1443,33 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         on the <b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
         </ul>
 
+        <h2>Niqqud (Hebrew vowel marks)</h2>
+        <p>Hold <kbd>Option</kbd> (left or right) for half a second while the keyboard is in Hebrew: a chart shows every niqqud mark with its
+        key. Let go and it closes.</p>
+        <ul>
+        <li>Type the letter first. Then, still holding Option, press the mark's key, or click the mark in the chart.
+        A letter can get two marks, for example a dagesh and a patah.</li>
+        <li>The keys are part of macOS and work without the chart too: if you know the key, press it right away.</li>
+        <li>Shin and sin with their dot are typed as a whole letter, so don't type the <span class='he'>&#x5E9;</span> first.</li>
+        <li>Clicking a mark needs the <b>Accessibility</b> permission. Seeing the chart doesn't.</li>
+        <li><b>Pause</b> in the menu bar menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on
+        the <b>General</b> tab (it is there when a Hebrew keyboard is enabled).</li>
+        </ul>
+
+        <h2>Arabic vowel marks and French characters</h2>
+        <p>Arabic and French keyboards have a chart too: hold <kbd>Option</kbd> for half a second. It shows how your keyboard types each
+        character, and a click types it.</p>
+        <ul>
+        <li>The signs are the ones in the Mac's menus: ⌥ is Option, ⇧ is Shift and ⇪ is Caps Lock. Where there is no ⌥, let go of Option first.</li>
+        <li><b>Arabic:</b> fatha, damma, kasra, sukun, tanwin, shadda and more. Type the letter first.</li>
+        <li><b>French:</b> the characters that aren't printed on the keys, such as É, À, Ç, œ, « and ». Where no key is shown, your keyboard has
+        none: click the character.</li>
+        <li>To turn a chart off, untick it on the <b>General</b> tab. Each language has its own box, shown when its keyboard is enabled.</li>
+        </ul>
+        <p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name
+        is wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say
+        which keyboard you use.</p>
+
         <h2>How it works</h2>
         <ol>
         <li>macOS tells AutoLangSwitcher each time a different app comes to the front.</li>
@@ -1475,7 +1513,7 @@ extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
         if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()
-                                                                       + AppKeys.selfTest() + AppDelegate.updateSelfTest()) }
+                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--help-page" {
             do { try AppDelegate.saveHelpPage(to: args[2]) } catch {

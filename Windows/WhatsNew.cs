@@ -18,6 +18,8 @@ li { margin: 3px 0; }
 <div class='latest'><ul>
 <li><b>Niqqud chart:</b> hold <b>Alt</b> (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key.
 Press the key, or click the mark. Turn it off on the <b>General</b> tab.</li>
+<li><b>Arabic and French charts:</b> the same with the left <b>Alt</b>, for the Arabic vowel marks and for French characters the keyboard
+has no key for, such as &#201; and &#339;. These two are new: please tell us if something is wrong.</li>
 </ul></div>
 
 <h1 style='margin-top:26px'>Version history</h1>

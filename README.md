@@ -66,7 +66,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 | Tab | What it shows |
 |---|---|
 | **Apps** | Each remembered program, by name, with its language. Pick a language in the **Start in** and **Locked to** columns, and tick or untick **Smart switch** to turn Smart Keyboard Auto Switch on or off there. **Right-click** a program to forget it, or select several (Ctrl+click) and right-click to change them together. **Remove all** forgets every program. |
-| **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, the Caps Lock badge at the text cursor, the niqqud chart, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
+| **General** | **Pause**, **Start with Windows**, **Check for updates once a day**, the Caps Lock badge at the text cursor, the niqqud, Arabic and French charts, **Smart Keyboard Auto Switch** (mode and fix key), and whether AutoLangSwitcher is running as administrator. |
 | **Smart switch off** | The programs where Smart Keyboard Auto Switch stays off, one exe name per line. Code editors and terminals are on it to start with. |
 | **Words** | **My words**: slang, names and other real words the dictionary doesn't know, in any of your languages (one list, each word in its own letters), so they are left alone and fixed when typed on the wrong keyboard. Below it, **Never change these words**: words to leave exactly as typed. |
 | **App keys** | The app each of F1 to F12 opens when you hold it. |
@@ -77,7 +77,9 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 
 **App keys** (Windows and macOS, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
-**Niqqud chart** (Windows, on by default): hold Alt (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Alt still held, or click the mark. Turn it off on the **General** tab. It needs the Windows keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt.
+**Niqqud chart** (Windows and macOS, on by default): hold Alt (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Alt still held, or click the mark. Turn it off on the **General** tab. On Windows it needs the keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt. On macOS hold Option instead; clicking a mark needs the **Accessibility** permission.
+
+**Arabic and French charts** (Windows and macOS): the same chart for the Arabic vowel marks, and for French characters that are hard to find on the keyboard, such as É, À, œ and «. Hold the left Alt (Option on a Mac). People who write Arabic or French haven't tried these yet: if something is wrong, please [open an issue](https://github.com/AniDavid/AutoLangSwitcher/issues).
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 
@@ -119,7 +121,7 @@ Requires macOS 11 (Big Sur) or later.
 
 **Don't see the icon?** If the menu bar is full, macOS hides the icons that don't fit, especially on a MacBook with a notch. Quit a few other menu bar apps to make room, then hold ⌘ and drag the AutoLangSwitcher icon to the right so it stays visible.
 
-**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), **Smart Keyboard Auto Switch** (described in the Windows section) and the **App keys** need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
+**Permissions:** remembering the language per app needs no permission. Remembering it per website in browsers, the Caps Lock badge at the text cursor (without the permission it shows at the bottom of the window), **Smart Keyboard Auto Switch** (described in the Windows section) the **App keys** and clicking a character in the niqqud, Arabic or French chart need the **Accessibility** permission. macOS asks for it; allow AutoLangSwitcher under System Settings → Privacy & Security → **Accessibility**.
 
 **Or build it from source**
 
