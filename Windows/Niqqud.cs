@@ -8,7 +8,8 @@ using Microsoft.Win32;
 
 // Niqqud chart: hold Alt on a Hebrew keyboard and a chart shows every niqqud mark and its key. With Right Alt Windows itself
 // types the marks (after the letter). With Left Alt a key would be the program's shortcut, so while the chart is open this
-// catches the chart's keys and types the marks: the keyboard hook exists only then. A click types a mark with either Alt.
+// catches the chart's keys and types the marks: the keyboard hook exists only then. The program is told that Alt was let go
+// as the chart opens, or it would show its menu or (Office) the ribbon's letters. A click types a mark with either Alt.
 partial class AutoLangSwitcherContext
 {
     bool niqqudOn = true;
@@ -19,6 +20,8 @@ partial class AutoLangSwitcherContext
     Win32.LowLevelProc niqqudProc;   // kept in a field so the GC does not collect it
     IntPtr niqqudHook = IntPtr.Zero;
     uint niqqudKeyDown;              // scan code of the caught key still held down
+    bool niqqudAlt;                  // Left Alt is held, as far as the user is concerned
+    IntPtr niqqudFront;              // the window the chart was opened for
 
     void LoadNiqqudSetting()
     {
@@ -55,6 +58,15 @@ partial class AutoLangSwitcherContext
 
     void NiqqudTick()
     {
+        if (niqqudHook != IntPtr.Zero)
+        {
+            // Open with Left Alt. Another window (also the lock screen, where letting go of Alt isn't seen) closes it.
+            IntPtr now = Win32.GetForegroundWindow();
+            if (niqqudAlt && !paused && now == niqqudFront && TwoLetter(LangOf(Win32.LayoutOf(now))) == "he") return;
+            niqqudHold.Close();
+            CloseNiqqud();
+            return;
+        }
         bool left = !Win32.IsDown(0xA5) && Win32.IsDown(0xA4) && !Win32.IsDown(0x11);
         bool down = !paused && (left || Win32.IsDown(0xA5));
         IntPtr front = down ? Win32.GetForegroundWindow() : IntPtr.Zero;
@@ -68,7 +80,11 @@ partial class AutoLangSwitcherContext
         if (niqqudChart == null)
         {
             niqqudChart = new NiqqudChart();
-            niqqudChart.Picked += TypeNiqqud;
+            niqqudChart.Picked += delegate(char mark)
+            {
+                Log("niqqud mark clicked, typed into " + (Win32.ResolveExe(Win32.GetForegroundWindow()) ?? "?"));
+                TypeNiqqud(mark);
+            };
         }
         niqqudChart.SetMarks(niqqudMarks);
         Rectangle caret, window;
@@ -79,18 +95,27 @@ partial class AutoLangSwitcherContext
             caret = new Rectangle(window.Left + window.Width / 2, window.Bottom - niqqudChart.Height - 120, 0, 0);
         }
         niqqudChart.Location = NiqqudPlace(caret, niqqudChart.Size, Screen.FromRectangle(caret).WorkingArea);
+        if (left && !CatchNiqqudKeys(front)) return;
         niqqudChart.Show();
-        if (!left) return;
+    }
+
+    bool CatchNiqqudKeys(IntPtr front)
+    {
         niqqudKeyDown = 0;
+        niqqudAlt = true;
+        niqqudFront = front;
         niqqudProc = OnNiqqudHook;
         niqqudHook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, niqqudProc, Win32.GetModuleHandle(null), 0);
         if (niqqudHook == IntPtr.Zero) Log("niqqud chart: left Alt FAILED to start");
+        else if (Win32.IsDown(0xA4) && Win32.ReleaseAlt()) return true;
+        niqqudHold.Close();   // let go just now
+        CloseNiqqud();
+        return false;
     }
 
     void TypeNiqqud(char mark)
     {
-        if (Win32.IsDown(0xA4)) Win32.TypeHoldingAlt(mark);
-        else Win32.Retype(0, mark.ToString());   // lets go of Right Alt first, which also closes the chart
+        Win32.Retype(0, mark.ToString());   // lets go of Right Alt first, which also closes the chart
         keyCount++;   // also cancels a word check still waiting to run
         fixText = null;
         EndRun();
@@ -105,7 +130,7 @@ partial class AutoLangSwitcherContext
             {
                 Win32.KBDLLHOOKSTRUCT k = (Win32.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Win32.KBDLLHOOKSTRUCT));
                 bool up = (k.flags & 0x80) != 0;
-                if (k.dwExtraInfo != Win32.Marker && OnNiqqudKey(k.vkCode, k.scanCode, up)) return (IntPtr)1;
+                if (k.dwExtraInfo != Win32.Marker && OnNiqqudKey(k.vkCode, k.scanCode, (k.flags & 1) != 0, up)) return (IntPtr)1;
             }
         }
         catch { /* never let a hook callback crash the app */ }
@@ -113,23 +138,28 @@ partial class AutoLangSwitcherContext
     }
 
     // A key while the chart is open with Left Alt. Returns true to keep it from the program.
-    bool OnNiqqudKey(uint vk, uint sc, bool up)
+    bool OnNiqqudKey(uint vk, uint sc, bool extended, bool up)
     {
+        if (!niqqudAlt) return false;   // about to close
+        if (vk == 0xA4)
+        {
+            if (up) niqqudAlt = false;
+            return true;   // the program has been told already
+        }
         if (up)
         {
-            if (vk == 0xA4) return Win32.ReleaseAlt();   // sent again so that the program's menu bar doesn't open
             if (sc != niqqudKeyDown || sc == 0) return false;
             niqqudKeyDown = 0;
             return true;
         }
         if (IsModifier(vk)) return false;
         if (sc == niqqudKeyDown) return true;   // held down: one mark is enough
-        bool shortcut = Win32.IsDown(0x11) || Win32.IsDown(0x5B) || Win32.IsDown(0x5C) || !Win32.IsDown(0xA4);
+        bool shortcut = Win32.IsDown(0x11) || Win32.IsDown(0x5B) || Win32.IsDown(0x5C);
         char mark = shortcut ? '\0' : NiqqudOf(niqqudMarks, sc, Win32.IsDown(0x10));
         if (mark == '\0')
         {
-            niqqudHold.Close();   // Alt+Tab, Alt+F4...: the program's key
-            return false;
+            niqqudAlt = false;   // Alt+Tab, Alt+F4...: the program's key, with Alt held again
+            return Win32.PressWithAlt(vk, sc, extended);
         }
         niqqudKeyDown = sc;
         TypeNiqqud(mark);
