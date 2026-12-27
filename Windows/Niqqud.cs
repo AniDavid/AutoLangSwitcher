@@ -324,7 +324,8 @@ partial class AutoLangSwitcherContext
         {
             string[] p = t.Split(new char[] { ' ' }, 3);
             IntPtr hkl = Win32.LoadKeyboardLayout(p[0], 0x80);   // KLF_NOTELLSHELL
-            List<NiqqudMark> marks = ChartMarks(hkl);
+            // The Canadian keyboard, loaded this way, counts as English; for a French user Windows lists it under French.
+            List<NiqqudMark> marks = p[0] == "00001009" ? FrenchMarks(hkl) : ChartMarks(hkl);
             string list = "";
             foreach (NiqqudMark m in marks) list += " " + ((int)m.Mark).ToString("X4") + "=" + m.Sc.ToString("X2") + (m.Shift ? "+Shift" : "");
             bool ok = marks.Count == int.Parse(p[1]);
