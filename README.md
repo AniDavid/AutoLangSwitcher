@@ -77,7 +77,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 
 **App keys** (Windows and macOS, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
-**Niqqud chart** (Windows, on by default): hold the right Alt key for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Right Alt still held, or click the mark. Turn it off on the **General** tab. It needs the Windows keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt.
+**Niqqud chart** (Windows, on by default): hold Alt (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Alt still held, or click the mark. Turn it off on the **General** tab. It needs the Windows keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt.
 
 **Smart Keyboard Auto Switch** (Windows and macOS, off by default; turn it on in **Settings → General**)
 

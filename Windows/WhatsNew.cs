@@ -16,7 +16,7 @@ li { margin: 3px 0; }
 
 <h1>What's new in 1.7.0</h1>
 <div class='latest'><ul>
-<li><b>Niqqud chart:</b> hold the right <b>Alt</b> key for half a second on the Hebrew keyboard to see every niqqud mark and its key.
+<li><b>Niqqud chart:</b> hold <b>Alt</b> (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key.
 Press the key, or click the mark. Turn it off on the <b>General</b> tab.</li>
 </ul></div>
 

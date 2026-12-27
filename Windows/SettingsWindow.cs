@@ -799,13 +799,14 @@ Choose the apps on the <b>App keys</b> tab; click a box and type any part of the
 </ul>
 
 <h2>Niqqud (Hebrew vowel marks)</h2>
-<p>Hold the <b>right</b> <kbd>Alt</kbd> key for half a second while the keyboard is in Hebrew: a chart shows every niqqud mark with its key.
+<p>Hold <kbd>Alt</kbd> (left or right) for half a second while the keyboard is in Hebrew: a chart shows every niqqud mark with its key.
 Let go and it closes.</p>
 <ul>
-<li>Type the letter first. Then, still holding Right Alt, press the mark's key, or click the mark in the chart.
+<li>Type the letter first. Then, still holding Alt, press the mark's key, or click the mark in the chart.
 A letter can get two marks, for example a dagesh and a patah.</li>
 <li>Most keys are the first letter of the mark's name: <span class='he'>&#x5E4;</span> for patah, <span class='he'>&#x5E7;</span> for qamats.
-These keys are part of Windows and work without the chart too. If you know the key, press it right away and the chart stays closed.</li>
+With the <b>right</b> Alt these keys are part of Windows and work without the chart too: if you know the key, press it right away.</li>
+<li>With the <b>left</b> Alt, wait for the chart: a key pressed before it opens is the program's own shortcut, as usual.</li>
 <li>No chart? The older Hebrew keyboard has no niqqud on Right Alt. In the Windows language settings, use the keyboard called
 <b>Hebrew (Standard)</b>.</li>
 <li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on the <b>General</b> tab
