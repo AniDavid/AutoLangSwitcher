@@ -316,7 +316,7 @@ final class SmartSwitch {
             break
         }
         let current = layouts.first { $0.id == InputSources.currentID() }
-        if s.option, let l = current, let c = Self.char(s, l), NiqqudChart.isNiqqud(c) {
+        if let l = current, let c = Self.char(s, l), c.unicodeScalars.contains(where: NiqqudChart.isNiqqud) {
             markTyped()
             return false
         }

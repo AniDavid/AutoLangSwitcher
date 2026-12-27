@@ -143,10 +143,11 @@ final class NiqqudChart {
         return String(out)
     }
 
-    // In the chart's order, the same as on Windows.
+    // In the chart's order, the same as on Windows. The keys don't follow the names, as they do there.
     static let names: [(Character, String)] = [
         ("\u{05B8}", "קמץ"), ("\u{05B7}", "פתח"), ("\u{05B5}", "צירי"), ("\u{05B6}", "סגול"), ("\u{05B4}", "חיריק"), ("\u{05B9}", "חולם"),
-        ("\u{05BB}", "קובוץ"), ("\u{05B0}", "שווא"), ("\u{05BC}", "דגש"), ("\u{05C1}", "שין ימנית"), ("\u{05C2}", "שין שמאלית"),
+        ("\u{05BB}", "קובוץ"), ("\u{05B0}", "שווא"), ("\u{05BC}", "דגש"), 
+        ("\u{05E9}\u{05C1}", "אות שלמה"), ("\u{05E9}\u{05C2}", "אות שלמה"),   // the Mac types these with the letter, not the dot alone
         ("\u{05B2}", "חטף פתח"), ("\u{05B1}", "חטף סגול"), ("\u{05B3}", "חטף קמץ"), ("\u{05BA}", "חולם חסר"), ("\u{05C7}", "קמץ קטן"),
         ("\u{05BD}", "מתג"), ("\u{05BF}", "רפה"),
     ]
@@ -162,12 +163,13 @@ final class NiqqudChart {
     static func marks(_ layout: KeyLayout) -> [Mark] {
         var keys: [Character: String] = [:]
         for shift in [false, true] {
-            for code in UInt16(0)...UInt16(50) {
+            // The number keys (18 to 29) first: some marks are on a letter key as well.
+            for code in Array(UInt16(18)...UInt16(29)) + Array(UInt16(0)...UInt16(50)) {
                 guard let c = SmartSwitch.char(KeyStroke(code: code, shift: shift, option: true, caps: false), layout),
-                      isNiqqud(c), keys[c] == nil else { continue }
+                      names.contains(where: { $0.0 == c }), keys[c] == nil else { continue }
                 let plain = SmartSwitch.char(KeyStroke(code: code, shift: false, option: false, caps: false), layout)
                 var label = plain.map { String($0) } ?? "?"
-                if plain?.isLetter != true, let cap = caps[Int(code)] { label = cap }
+                if !("\u{05D0}"..."\u{05EA}").contains(label), let cap = caps[Int(code)] { label = cap }
                 keys[c] = (shift ? "Shift\n" : "") + label
             }
         }
@@ -252,8 +254,7 @@ final class NiqqudChart {
             }
             for (i, m) in marks.enumerated() {
                 let c = Self.rect(i)
-                // The shin and sin dots only go on a shin.
-                let letter = m.char == "\u{05C1}" || m.char == "\u{05C2}" ? "ש" : m.char == "\u{05BA}" ? "ו" : "ב"
+                let letter = !NiqqudChart.isNiqqud(m.char) ? "" : m.char == "\u{05BA}" ? "ו" : "ב"
                 put(letter + String(m.char), .systemFont(ofSize: 26), .labelColor, CGRect(x: c.midX, y: c.minY, width: c.width / 2, height: 48))
                 put(m.key, .boldSystemFont(ofSize: 13), .systemBlue, CGRect(x: c.minX, y: c.minY, width: c.width / 2, height: 48))
                 put(m.name, .systemFont(ofSize: 11), .secondaryLabelColor, CGRect(x: c.minX, y: c.minY + 48, width: c.width, height: 18))
@@ -286,6 +287,8 @@ final class NiqqudChart {
               "niqqud: the marks are told from the letters and the maqaf")
         for layout in SmartSwitch.keyboardLayouts(all: true) where isHebrew(layout) {
             let found = marks(layout)
+            check(found.isEmpty || found.contains { $0.char == "\u{05B7}" && $0.key.hasSuffix("6") },
+                  "niqqud chart: \(found.count) marks read from the keyboard, patah on 6")
             print("      niqqud on \(layout.id): " + found.map { "\($0.name)=\($0.key.replacingOccurrences(of: "\n", with: "+"))" }.joined(separator: ", "))
         }
         return fails
