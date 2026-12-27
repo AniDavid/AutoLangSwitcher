@@ -142,7 +142,7 @@ static partial class Win32
     public const int WH_KEYBOARD_LL = 13, WH_MOUSE_LL = 14;
     public const uint LLKHF_INJECTED = 0x10;
     public static readonly IntPtr Marker = (IntPtr)0x414C53;   // tags the keys this program sends
-    const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 2, KEYEVENTF_UNICODE = 4;
+    const uint INPUT_KEYBOARD = 1, KEYEVENTF_EXTENDEDKEY = 1, KEYEVENTF_KEYUP = 2, KEYEVENTF_UNICODE = 4;
     const int GWL_STYLE = -16, ES_PASSWORD = 0x20;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -228,6 +228,24 @@ static partial class Win32
             inputs.Add(Key(vk, sc, KEYEVENTF_KEYUP));
         }
         SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    // Lets go of Left Alt, held by the user, for the program in front. The unassigned key 0xE8 keeps the program from taking
+    // Alt alone for its menu bar key. False if Windows refused.
+    public static bool ReleaseAlt()
+    {
+        List<INPUT> inputs = new List<INPUT>();
+        inputs.Add(Key(0xE8, '\0', 0));
+        inputs.Add(Key(0xE8, '\0', KEYEVENTF_KEYUP));
+        inputs.Add(Key(0xA4, (char)MapVirtualKey(0xA4, 0), KEYEVENTF_KEYUP));
+        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf(typeof(INPUT))) == inputs.Count;
+    }
+
+    // Holds Left Alt again and presses a key; the user's own release of both follows. False if Windows refused.
+    public static bool PressWithAlt(uint vk, uint sc, bool extended)
+    {
+        INPUT[] inputs = { Key(0xA4, (char)MapVirtualKey(0xA4, 0), 0), Key((ushort)vk, (char)sc, extended ? KEYEVENTF_EXTENDEDKEY : 0) };
+        return SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT))) == 2;
     }
 
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();

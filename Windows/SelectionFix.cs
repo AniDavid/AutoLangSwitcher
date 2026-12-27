@@ -131,6 +131,8 @@ partial class AutoLangSwitcherContext
 
     static string TypedOn(string text, IntPtr from, IntPtr to)
     {
+        // Niqqud marks have no place on the letters of another language.
+        if (TwoLetter(LangOf(from)) == "he") text = string.Concat(Array.FindAll(text.ToCharArray(), delegate(char c) { return !IsNiqqud(c); }));
         char[] result = text.ToCharArray();
         for (int i = 0; i < result.Length; i++)
         {
@@ -161,6 +163,7 @@ partial class AutoLangSwitcherContext
             "selected English typed on the Hebrew keyboard becomes English again");
         check(ConvertSelection("akuo\r\n\takuo", he, out from, out to) == shalom + "\r\n\t" + shalom,
             "line breaks and tabs are kept, and the layout is found from the letters");
+        check(ConvertSelection("\u05D9\u05E7\u05B8\u05DA\u05BC\u05DA\u05DD", he, out from, out to) == "hello", "niqqud marks are dropped when the selection becomes English");
         check(ConvertSelection("123 !?", en, out from, out to) == null, "a selection without letters is left alone");
     }
 }

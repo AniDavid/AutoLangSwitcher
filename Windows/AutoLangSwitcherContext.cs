@@ -85,6 +85,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
             " app(s) loaded, focus hook " + (hook != IntPtr.Zero ? "OK" : "FAILED"));
 
         LoadCapsBadgeSetting();
+        LoadNiqqudSetting();
         try
         {
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
@@ -147,6 +148,8 @@ partial class AutoLangSwitcherContext : ApplicationContext
         pollTimer.Stop();
         saveTimer.Stop();
         updateTimer.Stop();
+        niqqudTimer.Stop();
+        CloseNiqqud();
         if (dirty) Save();
         if (settingsForm != null) settingsForm.Close();
         tray.Visible = false;

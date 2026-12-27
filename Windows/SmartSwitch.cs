@@ -88,6 +88,7 @@ partial class AutoLangSwitcherContext
     string lastEnder;
     IntPtr lastHwnd;
     bool hasLastWord, fixForced;
+    bool marked;   // the word being typed has niqqud: the rest of it is not checked
     bool fixIsUndo, fixCapsOff, fixOpenEnd;   // fixOpenEnd: ended with punctuation, a Space may follow
     // Words never to change: the ones whose fix the user undid, plus any the user added.
     readonly HashSet<string> keepWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -467,6 +468,7 @@ partial class AutoLangSwitcherContext
             savedHistory = h;
             savedHwnd = wordHwnd;
             wordHwnd = fg;
+            marked = false;
             secret = back ? InPasswordField(fg) : null;
         }
         if (vk == VK_BACK)
@@ -504,6 +506,14 @@ partial class AutoLangSwitcherContext
         s.Shift = Win32.IsDown(0x10);
         s.AltGr = altGr;
         s.Caps = Control.IsKeyLocked(Keys.CapsLock);
+        char c = CharOf(s, Win32.LayoutOf(fg));
+        if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark && altGr)
+        {
+            // Niqqud: the word is in the right language, and no dictionary has it with its marks.
+            EndRun();
+            marked = true;
+            return false;
+        }
         // A key belongs to the word if it is a letter in any installed layout: in English the
         // Hebrew letter tav is the comma key, for example.
         bool letter = false;
@@ -511,11 +521,11 @@ partial class AutoLangSwitcherContext
             if (char.IsLetter(CharOf(s, hkl))) { letter = true; break; }
         if (letter)
         {
+            if (marked) return false;
             if (secret == null || (word.Count == 0 && history.Count == 0)) secret = InPasswordField(fg);
             word.Add(s);
             return false;
         }
-        char c = CharOf(s, Win32.LayoutOf(fg));
         if (c != '\0' && WordEnders.IndexOf(c) >= 0) EndWord(fg, c.ToString());
         else EndRun();   // Tab, arrows, digits... end it without a check
         return false;
@@ -563,6 +573,7 @@ partial class AutoLangSwitcherContext
         word.Clear();
         history.Clear();
         hasLastWord = false;
+        marked = false;
     }
 
     static bool IsModifier(uint vk)
@@ -1021,6 +1032,7 @@ partial class AutoLangSwitcherContext
         azertyA.Sc = KeysOf("q", en)[0].Sc;
         check(CharOf(azertyA, he) == '/', "keys are converted by position, so AZERTY and other layouts work");
         SelectionSelfTest(check, en, he);
+        NiqqudSelfTest(check, he);
         // Shift on the Hebrew keyboard types English capitals: "Hello" typed there comes out as H + Hebrew letters.
         string hello = TextOf(KeysOf("Hello", en), he);
         check(hello != null && hello[0] == 'H' && hello.Substring(1) == TextOf(KeysOf("ello", en), he),
