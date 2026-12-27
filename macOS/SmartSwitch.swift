@@ -44,6 +44,7 @@ final class SmartSwitch {
     var wordPid: pid_t = 0
     // The word and run of the app typed in before this one, kept for when the user Command-Tabs back.
     var saved: (pid: pid_t, word: [KeyStroke], history: [TypedWord])?
+    var marked = false              // the word being typed has niqqud: the rest of it is not checked
     var keyCount = 0                // key presses so far; a change means the user typed on after a word ended
 
     // The fix for the last words, waiting for the fix key (suggest mode), or the undo of a fix just made.
@@ -314,13 +315,17 @@ final class SmartSwitch {
         default:
             break
         }
+        let current = layouts.first { $0.id == InputSources.currentID() }
+        if s.option, let l = current, let c = Self.char(s, l), NiqqudChart.isNiqqud(c) {
+            markTyped()
+            return false
+        }
         // A key belongs to the word if it is a letter in any enabled layout: in English the Hebrew letter
         // tav is the comma key, for example.
         if layouts.contains(where: { Self.char(s, $0)?.isLetter == true }) {
-            word.append(s)
+            if !marked { word.append(s) }
             return false
         }
-        let current = layouts.first { $0.id == InputSources.currentID() }
         if let l = current, let c = Self.char(s, l), Self.wordEnders.contains(c) {
             endWord(String(c))
         } else {
@@ -364,9 +369,19 @@ final class SmartSwitch {
         word = back?.word ?? []
         history = back?.history ?? []
         wordPid = pid
+        marked = false
+    }
+
+    // Niqqud was typed: the word is in the right language, and no dictionary has it with its marks.
+    func markTyped() {
+        keyCount += 1   // also cancels a word check still waiting to run
+        setFix(nil)
+        endRun()
+        marked = true
     }
 
     func endRun() {
+        marked = false
         lastWord = nil
         word.removeAll()
         history.removeAll()
