@@ -98,8 +98,10 @@ static class Program
 
     static void ShowAlreadyRunning()
     {
-        MessageBox.Show("AutoLangSwitcher (or the older Keyboard Memory) is already running - see the tray icon.",
-            "AutoLangSwitcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        // Closes by itself after 10 seconds, so copies nobody answers do not pile up in memory.
+        using (new System.Threading.Timer(delegate { Environment.Exit(0); }, null, 10000, Timeout.Infinite))
+            MessageBox.Show("AutoLangSwitcher (or the older Keyboard Memory) is already running - see the tray icon.",
+                "AutoLangSwitcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     static bool IsAlreadyRunning(string mutexName)
