@@ -373,11 +373,11 @@ final class SmartSwitch {
     }
 
     // Niqqud was typed: the word is in the right language, and no dictionary has it with its marks.
-    func markTyped() {
+    func markTyped(inWord: Bool = true) {
         keyCount += 1   // also cancels a word check still waiting to run
         setFix(nil)
         endRun()
-        marked = true
+        marked = inWord
     }
 
     func endRun() {

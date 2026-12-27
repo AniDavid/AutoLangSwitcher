@@ -676,7 +676,7 @@ To set a language for a website you haven't used yet, type it next to <b>Add</b>
 </table>
 {IMG:sites}
 <table>
-<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, the niqqud chart, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
+<tr><td class='k'>General</td><td>Pause, start with Windows, check for updates, the Caps Lock badge, the niqqud, Arabic and French charts, websites in browsers, Smart Keyboard Auto Switch, and whether it runs as administrator.</td></tr>
 <tr><td class='k'>Smart switch off</td><td>The programs where Smart Keyboard Auto Switch stays off, one exe name per line.</td></tr>
 <tr><td class='k'>App keys</td><td>The app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</td></tr>
 <tr><td class='k'>Settings file</td><td>The saved list, as stored on disk.</td></tr>
@@ -810,9 +810,23 @@ With the <b>right</b> Alt these keys are part of Windows and work without the ch
 <li>With the <b>left</b> Alt, wait for the chart: a key pressed before it opens is the program's own shortcut, as usual.</li>
 <li>No chart? The older Hebrew keyboard has no niqqud on Right Alt. In the Windows language settings, use the keyboard called
 <b>Hebrew (Standard)</b>.</li>
-<li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on the <b>General</b> tab
-(it is there when a Hebrew keyboard is installed).</li>
+<li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show a chart while Alt is held</b> on the
+<b>General</b> tab (it is there when a keyboard with a chart is installed).</li>
 </ul>
+
+<h2>Arabic vowel marks and French characters</h2>
+<p>Arabic and French keyboards have a chart too, with the <b>left</b> Alt only: hold it for half a second, then press the key shown or
+click a character.</p>
+<ul>
+<li><b>Arabic:</b> fatha, damma, kasra, sukun, tanwin and shadda. Type the letter first. While the chart is open you don't need Shift.
+Without the chart, the keyboard types the same marks with <kbd>Shift</kbd> and the key shown.</li>
+<li><b>French:</b> the characters your keyboard has no key for, such as &#201;, &#192;, &#199;, &#339;, &#171; and &#187;. The newer French
+keyboards (Standard AZERTY and B&#201;PO) type them all, so they have no chart.</li>
+<li>The right Alt works as usual: on French keyboards it types @ and #.</li>
+</ul>
+<p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name is
+wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say which
+keyboard you use.</p>
 
 <h2>How it works</h2>
 <ol>

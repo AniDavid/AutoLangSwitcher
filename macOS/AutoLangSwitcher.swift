@@ -923,8 +923,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
         updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
         let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
-        if SmartSwitch.keyboardLayouts().contains(where: NiqqudChart.isHebrew) {
-            let box = NSButton(checkboxWithTitle: "Show the niqqud chart while Option is held on the Hebrew keyboard",
+        let charts = NiqqudChart.kinds()
+        if !charts.isEmpty {
+            let box = NSButton(checkboxWithTitle: "Show a chart while Option is held: " + charts,
                                target: self, action: #selector(niqqudBoxClicked(_:)))
             box.state = niqqud.on ? .on : .off
             stack.insertArrangedSubview(box, at: 4)   // after the Caps Lock one
@@ -1325,7 +1326,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         </ul>
         {IMG:sites}
         <ul>
-        <li><b>General:</b> pause it, start it when you log in, check for updates, the Caps Lock badge, websites in browsers, and Smart Keyboard Auto Switch.</li>
+        <li><b>General:</b> pause it, start it when you log in, check for updates, the Caps Lock badge, the niqqud, Arabic and French charts, websites in browsers, and Smart Keyboard Auto Switch.</li>
         <li><b>Smart switch off:</b> the apps where Smart Keyboard Auto Switch stays off, by bundle id (<code>com.jetbrains.*</code> matches a family).</li>
         <li><b>Words:</b> words to leave alone, and your own words (see <b>Smart Keyboard Auto Switch</b> below).</li>
         <li><b>App keys:</b> the app each of <kbd>F1</kbd> to <kbd>F12</kbd> opens when you hold it (see <b>App keys</b> below).</li>
@@ -1439,6 +1440,32 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li><b>Pause</b> in the menu bar menu pauses the app keys too. To turn them off for good, untick <b>Open apps by holding F1 to F12</b>
         on the <b>App keys</b> tab: the apps you chose are kept, greyed out.</li>
         </ul>
+
+        <h2>Niqqud (Hebrew vowel marks)</h2>
+        <p>Hold <kbd>Option</kbd> (left or right) for half a second while the keyboard is in Hebrew: a chart shows every niqqud mark with its
+        key. Let go and it closes.</p>
+        <ul>
+        <li>Type the letter first. Then, still holding Option, press the mark's key, or click the mark in the chart.
+        A letter can get two marks, for example a dagesh and a patah.</li>
+        <li>The keys are part of macOS and work without the chart too: if you know the key, press it right away.</li>
+        <li>Shin and sin with their dot are typed as a whole letter, so don't type the <span class='he'>&#x5E9;</span> first.</li>
+        <li>Clicking a mark needs the <b>Accessibility</b> permission. Seeing the chart doesn't.</li>
+        <li><b>Pause</b> in the menu bar menu pauses the chart too. To turn it off for good, untick <b>Show a chart while Option is held</b> on
+        the <b>General</b> tab (it is there when a keyboard with a chart is enabled).</li>
+        </ul>
+
+        <h2>Arabic vowel marks and French characters</h2>
+        <p>Arabic and French keyboards have a chart too: hold <kbd>Option</kbd> for half a second. It shows how your keyboard types each
+        character, and a click types it.</p>
+        <ul>
+        <li>The signs are the ones in the Mac's menus: ⌥ is Option, ⇧ is Shift and ⇪ is Caps Lock. Where there is no ⌥, let go of Option first.</li>
+        <li><b>Arabic:</b> fatha, damma, kasra, sukun, tanwin, shadda and more. Type the letter first.</li>
+        <li><b>French:</b> the characters that aren't printed on the keys, such as É, À, Ç, œ, « and ». Where no key is shown, your keyboard has
+        none: click the character.</li>
+        </ul>
+        <p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name
+        is wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say
+        which keyboard you use.</p>
 
         <h2>How it works</h2>
         <ol>

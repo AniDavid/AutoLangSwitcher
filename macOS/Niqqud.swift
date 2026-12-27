@@ -5,6 +5,7 @@ import ApplicationServices
 // Niqqud chart: hold Option on a Hebrew keyboard and a chart shows every niqqud mark and its key. macOS itself types the
 // marks (Option and the key, after the letter); this only shows them, and types a mark when it is clicked. Showing it needs
 // no permission: a timer looks at whether Option is down. Typing a clicked mark needs the Accessibility permission.
+// Arabic keyboards get the same chart for their vowel marks, and French ones for the characters that aren't printed on them.
 final class NiqqudChart {
     static let settingKey = "niqqudChart"
 
@@ -57,7 +58,7 @@ final class NiqqudChart {
             hold.close()
             panel?.orderOut(nil)
         } else if open, !visible, !show() {
-            hold.close()   // not a Hebrew keyboard: don't look again until Option is released
+            hold.close()   // a keyboard without a chart: don't look again until Option is released
         }
     }
 
@@ -68,9 +69,7 @@ final class NiqqudChart {
 
     private func show() -> Bool {
         let id = InputSources.currentID()
-        guard let layout = SmartSwitch.keyboardLayouts().first(where: { $0.id == id }), Self.isHebrew(layout) else { return false }
-        let marks = Self.marks(layout)
-        guard !marks.isEmpty, let primary = NSScreen.screens.first else { return false }
+        guard let layout = SmartSwitch.keyboardLayouts().first(where: { $0.id == id }), case let marks = Self.marks(layout), !marks.isEmpty, let primary = NSScreen.screens.first else { return false }
         let running = NSWorkspace.shared.frontmostApplication
         front = running?.processIdentifier
         let window = running.flatMap { CapsBadge.windowRect($0.processIdentifier) }
@@ -88,7 +87,7 @@ final class NiqqudChart {
         let screen = NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? primary
         let p = panel ?? Self.makePanel()
         panel = p
-        p.contentView = ChartView(marks) { [weak self] in self?.typeMark($0) }
+        p.contentView = ChartView(marks, rightToLeft: SmartSwitch.twoLetter(layout.lang) != "fr") { [weak self] in self?.typeMark($0) }
         p.setFrame(NSRect(origin: Self.origin(caret: anchor, size: size, screen: screen.visibleFrame), size: size), display: true)
         p.orderFrontRegardless()
         return true
@@ -100,9 +99,9 @@ final class NiqqudChart {
             app.log("niqqud chart: a clicked mark needs the Accessibility permission (System Settings > Privacy & Security > Accessibility)")
             return
         }
-        app.log("niqqud mark clicked, typed into \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
+        app.log("chart: mark clicked, typed into \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?")")
         SmartSwitch.retype(erase: 0, text: String(mark))
-        app.smart.markTyped()
+        app.smart.markTyped(inWord: !mark.isPunctuation)   // a word may start after «
     }
 
     // A panel over everything, on every Space, that takes clicks but never the focus.
@@ -159,8 +158,55 @@ final class NiqqudChart {
         kVK_ANSI_Minus: "-", kVK_ANSI_Equal: "=", kVK_ANSI_Grave: "`",
     ]
 
-    // The marks a keyboard types with Option, and with Shift+Option.
+    static let arabicNames: [(Character, String)] = [
+        ("\u{064E}", "فتحة"), ("\u{064F}", "ضمة"), ("\u{0650}", "كسرة"), ("\u{0652}", "سكون"), ("\u{064B}", "تنوين فتح"), ("\u{064C}", "تنوين ضم"),
+        ("\u{064D}", "تنوين كسر"), ("\u{0651}", "شدة"), ("\u{0670}", "ألف خنجرية"), ("\u{0653}", "مدة"),
+    ]
+
+    static let frenchNames: [(Character, String)] = [
+        ("É", "E aigu"), ("È", "E grave"), ("À", "A grave"), ("Ç", "C cédille"), ("Ù", "U grave"), ("œ", "e dans l’o"), ("Œ", "e dans l’o"),
+        ("æ", "e dans l’a"), ("Æ", "e dans l’a"), ("«", "ouvrant"), ("»", "fermant"),
+    ]
+
+    // The chart of a keyboard; empty if it needs none.
     static func marks(_ layout: KeyLayout) -> [Mark] {
+        if isHebrew(layout) { return hebrewMarks(layout) }
+        switch SmartSwitch.twoLetter(layout.lang) {
+        case "ar": return arabicNames.compactMap { n -> Mark? in keyOf(n.0, layout).map { Mark(char: n.0, name: n.1, key: $0) } }
+        case "fr":
+            return frenchNames.compactMap { n -> Mark? in
+                let key = keyOf(n.0, layout) ?? ""   // no key at all (É on the Swiss keyboard): only a click types it
+                return key.hasPrefix("⇧") ? nil : Mark(char: n.0, name: n.1, key: key)   // with Shift alone: an ordinary capital
+            }
+        default: return []
+        }
+    }
+
+    // How a keyboard types a character, as in menus: "⌥⇧" and the key under it.
+    private static func keyOf(_ char: Character, _ layout: KeyLayout) -> String? {
+        for (symbols, shift, option, caps) in [("⇧", true, false, false), ("⌥", false, true, false), ("⌥⇧", true, true, false), ("⇪", false, false, true)] {
+            for code in UInt16(0)...UInt16(50)
+            where SmartSwitch.char(KeyStroke(code: code, shift: shift, option: option, caps: caps), layout) == char {
+                let plain = SmartSwitch.char(KeyStroke(code: code, shift: false, option: false, caps: false), layout).map { String($0) } ?? "?"
+                return symbols + "\n" + (plain.utf8.count == 1 ? plain.uppercased() : plain)
+            }
+        }
+        return nil
+    }
+
+    // What the setting's text says about the enabled keyboards that have a chart.
+    static func kinds() -> String {
+        var kinds: [String] = []
+        for layout in SmartSwitch.keyboardLayouts() where !marks(layout).isEmpty {
+            let lang = SmartSwitch.twoLetter(layout.lang)
+            let kind = lang == "ar" ? "vowel marks on Arabic" : lang == "fr" ? "É, œ, « on French" : "niqqud on Hebrew"
+            if !kinds.contains(kind) { kinds.append(kind) }
+        }
+        return kinds.joined(separator: "; ")
+    }
+
+    // The marks a Hebrew keyboard types with Option, and with Shift+Option.
+    private static func hebrewMarks(_ layout: KeyLayout) -> [Mark] {
         var keys: [Character: String] = [:]
         for shift in [false, true] {
             // The number keys (18 to 29) first: some marks are on a letter key as well.
@@ -209,27 +255,33 @@ final class NiqqudChart {
     // MARK: The chart
 
     final class ChartView: NSView {
-        static let columns = 6, cell = CGSize(width: 84, height: 74), gap: CGFloat = 8
+        static let cell = CGSize(width: 84, height: 74), gap: CGFloat = 8
         let marks: [Mark]
+        let rightToLeft: Bool
         let picked: (Character) -> Void
 
-        init(_ marks: [Mark], _ picked: @escaping (Character) -> Void) {
+        init(_ marks: [Mark], rightToLeft: Bool, _ picked: @escaping (Character) -> Void) {
             self.marks = marks
+            self.rightToLeft = rightToLeft
             self.picked = picked
             super.init(frame: NSRect(origin: .zero, size: Self.size(marks.count)))
         }
 
         required init?(coder: NSCoder) { fatalError("not used") }
 
+        static func columns(_ count: Int) -> Int { count <= 8 ? 4 : 6 }
+
         static func size(_ count: Int) -> CGSize {
+            let columns = Self.columns(count)
             let rows = (count + columns - 1) / columns
             return CGSize(width: CGFloat(columns) * cell.width + 2 * gap, height: CGFloat(rows) * cell.height + 2 * gap)
         }
 
-        // Right to left, like Hebrew.
-        static func rect(_ i: Int) -> CGRect {
-            CGRect(x: gap + CGFloat(columns - 1 - i % columns) * cell.width, y: gap + CGFloat(i / columns) * cell.height,
-                   width: cell.width, height: cell.height)
+        func rect(_ i: Int) -> CGRect {
+            let columns = Self.columns(marks.count), cell = Self.cell
+            let column = rightToLeft ? columns - 1 - i % columns : i % columns
+            return CGRect(x: Self.gap + CGFloat(column) * cell.width, y: Self.gap + CGFloat(i / columns) * cell.height,
+                          width: cell.width, height: cell.height)
         }
 
         override var isFlipped: Bool { true }
@@ -237,7 +289,7 @@ final class NiqqudChart {
 
         override func mouseDown(with event: NSEvent) {
             let at = convert(event.locationInWindow, from: nil)
-            if let i = marks.indices.first(where: { Self.rect($0).contains(at) }) { picked(marks[i].char) }
+            if let i = marks.indices.first(where: { rect($0).contains(at) }) { picked(marks[i].char) }
         }
 
         override func draw(_ dirtyRect: NSRect) {
@@ -253,8 +305,9 @@ final class NiqqudChart {
                 text.draw(in: CGRect(x: r.minX, y: r.midY - h / 2, width: r.width, height: h))
             }
             for (i, m) in marks.enumerated() {
-                let c = Self.rect(i)
-                let letter = !NiqqudChart.isNiqqud(m.char) ? "" : m.char == "\u{05BA}" ? "ו" : "ב"
+                let c = rect(i)
+                let arabic = m.char.unicodeScalars.first!.properties.generalCategory == .nonspacingMark && !NiqqudChart.isNiqqud(m.char)
+                let letter = arabic ? "ب" : !NiqqudChart.isNiqqud(m.char) ? "" : m.char == "\u{05BA}" ? "ו" : "ב"
                 put(letter + String(m.char), .systemFont(ofSize: 26), .labelColor, CGRect(x: c.midX, y: c.minY, width: c.width / 2, height: 48))
                 put(m.key, .boldSystemFont(ofSize: 13), .systemBlue, CGRect(x: c.minX, y: c.minY, width: c.width / 2, height: 48))
                 put(m.name, .systemFont(ofSize: 11), .secondaryLabelColor, CGRect(x: c.minX, y: c.minY + 48, width: c.width, height: 18))
@@ -290,6 +343,13 @@ final class NiqqudChart {
             check(found.isEmpty || found.contains { $0.char == "\u{05B7}" && $0.key.hasSuffix("6") },
                   "niqqud chart: \(found.count) marks read from the keyboard, patah on 6")
             print("      niqqud on \(layout.id): " + found.map { "\($0.name)=\($0.key.replacingOccurrences(of: "\n", with: "+"))" }.joined(separator: ", "))
+        }
+        for layout in SmartSwitch.keyboardLayouts(all: true) {
+            let lang = SmartSwitch.twoLetter(layout.lang)
+            guard lang == "ar" || lang == "fr" else { continue }
+            let found = marks(layout)
+            check(lang == "ar" ? found.count >= 8 && !found.contains { $0.key.isEmpty } : found.contains { $0.char == "œ" && !$0.key.isEmpty },
+                  "chart of \(layout.id): " + found.map { "\($0.char.unicodeScalars.map { String($0.value, radix: 16) }.joined())=\($0.key.replacingOccurrences(of: "\n", with: ""))" }.joined(separator: " "))
         }
         return fails
     }
