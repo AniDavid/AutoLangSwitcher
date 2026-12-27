@@ -369,15 +369,16 @@ partial class AutoLangSwitcherContext
         capsBox.CheckedChanged += delegate { SetCapsBadge(capsBox.Checked); };
         general.Controls.Add(capsBox);
 
-        string charts = ChartKinds();
-        if (charts != "")
+        for (int i = 0; i < Charts.GetLength(0); i++)
         {
-            CheckBox niqqudBox = new CheckBox();
-            niqqudBox.Text = "Show a chart while Alt is held: " + charts;
-            niqqudBox.AutoSize = true;
-            niqqudBox.Checked = niqqudOn;
-            niqqudBox.CheckedChanged += delegate { SetNiqqud(niqqudBox.Checked); };
-            general.Controls.Add(niqqudBox);
+            if (!HasChart(Charts[i, 0])) continue;
+            int chart = i;
+            CheckBox chartBox = new CheckBox();
+            chartBox.Text = Charts[i, 2];
+            chartBox.AutoSize = true;
+            chartBox.Checked = chartsOn.Contains(Charts[i, 0]);
+            chartBox.CheckedChanged += delegate { SetChart(chart, chartBox.Checked); };
+            general.Controls.Add(chartBox);
         }
 
         CheckBox sitesBox = new CheckBox();
@@ -810,8 +811,8 @@ With the <b>right</b> Alt these keys are part of Windows and work without the ch
 <li>With the <b>left</b> Alt, wait for the chart: a key pressed before it opens is the program's own shortcut, as usual.</li>
 <li>No chart? The older Hebrew keyboard has no niqqud on Right Alt. In the Windows language settings, use the keyboard called
 <b>Hebrew (Standard)</b>.</li>
-<li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show a chart while Alt is held</b> on the
-<b>General</b> tab (it is there when a keyboard with a chart is installed).</li>
+<li><b>Pause</b> in the tray menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on the <b>General</b> tab
+(it is there when a Hebrew keyboard is installed).</li>
 </ul>
 
 <h2>Arabic vowel marks and French characters</h2>
@@ -823,6 +824,7 @@ Without the chart, the keyboard types the same marks with <kbd>Shift</kbd> and t
 <li><b>French:</b> the characters your keyboard has no key for, such as &#201;, &#192;, &#199;, &#339;, &#171; and &#187;. The newer French
 keyboards (Standard AZERTY and B&#201;PO) type them all, so they have no chart.</li>
 <li>The right Alt works as usual: on French keyboards it types @ and #.</li>
+<li>To turn a chart off, untick it on the <b>General</b> tab. Each language has its own box, shown when its keyboard is installed.</li>
 </ul>
 <p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name is
 wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say which

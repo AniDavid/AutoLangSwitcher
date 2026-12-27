@@ -14,7 +14,13 @@ using Microsoft.Win32;
 // ones the characters they can't type, such as É and œ (Right Alt types @ and # there).
 partial class AutoLangSwitcherContext
 {
-    bool niqqudOn = true;
+    // The languages with a chart, the settings that turn each on, and the tick boxes' text.
+    static readonly string[,] Charts = {
+        { "he", "Niqqud", "Show the niqqud chart while Alt is held on the Hebrew keyboard" },
+        { "ar", "ChartArabic", "Show the vowel marks chart while left Alt is held on the Arabic keyboard" },
+        { "fr", "ChartFrench", "Show the chart of É, œ, «... while left Alt is held on the French keyboard" },
+    };
+    readonly HashSet<string> chartsOn = new HashSet<string>();
     NiqqudChart niqqudChart;
     readonly Timer niqqudTimer = new Timer();
     readonly NiqqudHold niqqudHold = new NiqqudHold();
@@ -27,27 +33,32 @@ partial class AutoLangSwitcherContext
 
     void LoadNiqqudSetting()
     {
-        try
+        for (int i = 0; i < Charts.GetLength(0); i++)
         {
-            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
-                if (k != null) niqqudOn = Convert.ToInt32(k.GetValue("Niqqud", 1)) == 1;
+            chartsOn.Add(Charts[i, 0]);
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                    if (k != null && Convert.ToInt32(k.GetValue(Charts[i, 1], 1)) != 1) chartsOn.Remove(Charts[i, 0]);
+            }
+            catch (Exception ex) { Log("could not read the chart setting " + Charts[i, 1] + ": " + ex.Message); }
         }
-        catch (Exception ex) { Log("could not read the niqqud chart setting: " + ex.Message); }
         niqqudTimer.Interval = 50;
         niqqudTimer.Tick += delegate { NiqqudTick(); };
-        niqqudTimer.Enabled = niqqudOn;
+        niqqudTimer.Enabled = chartsOn.Count > 0;
     }
 
-    void SetNiqqud(bool on)
+    void SetChart(int i, bool on)
     {
-        niqqudOn = on;
+        if (on) chartsOn.Add(Charts[i, 0]);
+        else chartsOn.Remove(Charts[i, 0]);
         try
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
-                k.SetValue("Niqqud", on ? 1 : 0, RegistryValueKind.DWord);
+                k.SetValue(Charts[i, 1], on ? 1 : 0, RegistryValueKind.DWord);
         }
-        catch (Exception ex) { Log("could not save the niqqud chart setting: " + ex.Message); }
-        niqqudTimer.Enabled = on;
+        catch (Exception ex) { Log("could not save the chart setting " + Charts[i, 1] + ": " + ex.Message); }
+        niqqudTimer.Enabled = chartsOn.Count > 0;
         if (!on) CloseNiqqud();
     }
 
@@ -74,7 +85,7 @@ partial class AutoLangSwitcherContext
         IntPtr front = down ? Win32.GetForegroundWindow() : IntPtr.Zero;
         IntPtr hkl = down ? Win32.LayoutOf(front) : IntPtr.Zero;
         string lang = down ? TwoLetter(LangOf(hkl)) : "";
-        bool open = niqqudHold.Tick(lang == "he" || (left && (lang == "ar" || lang == "fr")), down && (AnyKeyDown() || (left && Win32.IsDown(0x10))), Environment.TickCount);
+        bool open = niqqudHold.Tick(chartsOn.Contains(lang) && (left || lang == "he"), down && (AnyKeyDown() || (left && Win32.IsDown(0x10))), Environment.TickCount);
         bool shown = niqqudChart != null && niqqudChart.Visible;
         if (open == shown) return;
         if (!open) { CloseNiqqud(); return; }
@@ -220,17 +231,10 @@ partial class AutoLangSwitcherContext
         return lang == "he" ? NiqqudMarks(hkl) : lang == "ar" ? ReadMarks(hkl, false, IsArabicMark, ArabicNames) : lang == "fr" ? FrenchMarks(hkl) : new List<NiqqudMark>();
     }
 
-    // What the setting's text says about the installed keyboards that have a chart.
-    static string ChartKinds()
+    // Whether an installed keyboard of this language has a chart.
+    static bool HasChart(string lang)
     {
-        List<string> kinds = new List<string>();
-        foreach (IntPtr hkl in Win32.Layouts())
-        {
-            if (ChartMarks(hkl).Count == 0) continue;
-            string lang = TwoLetter(LangOf(hkl)), kind = lang == "he" ? "niqqud on Hebrew" : lang == "ar" ? "vowel marks on Arabic" : "É, œ, « on French";
-            if (!kinds.Contains(kind)) kinds.Add(kind);
-        }
-        return string.Join("; ", kinds.ToArray());
+        return Array.Exists(Win32.Layouts(), delegate(IntPtr hkl) { return TwoLetter(LangOf(hkl)) == lang && ChartMarks(hkl).Count > 0; });
     }
 
     // Only what the keyboard has no key for: the newer French keyboards type all of these themselves. Skipped too when

@@ -923,12 +923,14 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
         updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
         let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
-        let charts = NiqqudChart.kinds()
-        if !charts.isEmpty {
-            let box = NSButton(checkboxWithTitle: "Show a chart while Option is held: " + charts,
-                               target: self, action: #selector(niqqudBoxClicked(_:)))
-            box.state = niqqud.on ? .on : .off
-            stack.insertArrangedSubview(box, at: 4)   // after the Caps Lock one
+        let withChart = Set(SmartSwitch.keyboardLayouts().filter { !NiqqudChart.marks($0).isEmpty }.map(NiqqudChart.chartLang))
+        var row = 4   // after the Caps Lock one
+        for (i, chart) in NiqqudChart.charts.enumerated() where withChart.contains(chart.lang) {
+            let box = NSButton(checkboxWithTitle: chart.text, target: self, action: #selector(chartBoxClicked(_:)))
+            box.tag = i
+            box.state = niqqud.on.contains(chart.lang) ? .on : .off
+            stack.insertArrangedSubview(box, at: row)
+            row += 1
         }
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -1450,8 +1452,8 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li>The keys are part of macOS and work without the chart too: if you know the key, press it right away.</li>
         <li>Shin and sin with their dot are typed as a whole letter, so don't type the <span class='he'>&#x5E9;</span> first.</li>
         <li>Clicking a mark needs the <b>Accessibility</b> permission. Seeing the chart doesn't.</li>
-        <li><b>Pause</b> in the menu bar menu pauses the chart too. To turn it off for good, untick <b>Show a chart while Option is held</b> on
-        the <b>General</b> tab (it is there when a keyboard with a chart is enabled).</li>
+        <li><b>Pause</b> in the menu bar menu pauses the chart too. To turn it off for good, untick <b>Show the niqqud chart</b> on
+        the <b>General</b> tab (it is there when a Hebrew keyboard is enabled).</li>
         </ul>
 
         <h2>Arabic vowel marks and French characters</h2>
@@ -1462,6 +1464,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         <li><b>Arabic:</b> fatha, damma, kasra, sukun, tanwin, shadda and more. Type the letter first.</li>
         <li><b>French:</b> the characters that aren't printed on the keys, such as É, À, Ç, œ, « and ». Where no key is shown, your keyboard has
         none: click the character.</li>
+        <li>To turn a chart off, untick it on the <b>General</b> tab. Each language has its own box, shown when its keyboard is enabled.</li>
         </ul>
         <p class='note'><b>Please help:</b> people who write Arabic or French haven't tried these two charts yet. If a key, a character or a name
         is wrong, or something doesn't work, please <a href='https://github.com/AniDavid/AutoLangSwitcher/issues'>tell us on GitHub</a> and say

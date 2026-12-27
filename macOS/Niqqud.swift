@@ -7,12 +7,17 @@ import ApplicationServices
 // no permission: a timer looks at whether Option is down. Typing a clicked mark needs the Accessibility permission.
 // Arabic keyboards get the same chart for their vowel marks, and French ones for the characters that aren't printed on them.
 final class NiqqudChart {
-    static let settingKey = "niqqudChart"
+    // The languages with a chart, the settings that turn each on, and the tick boxes' text.
+    static let charts = [
+        (lang: "he", key: "niqqudChart", text: "Show the niqqud chart while Option is held on the Hebrew keyboard"),
+        (lang: "ar", key: "chartArabic", text: "Show the vowel marks chart while Option is held on the Arabic keyboard"),
+        (lang: "fr", key: "chartFrench", text: "Show the chart of É, œ, «… while Option is held on the French keyboard"),
+    ]
 
     struct Mark { let char: Character, name: String, key: String }
 
     unowned let app: AppDelegate
-    private(set) var on = true
+    private(set) var on: Set<String> = []   // languages
     private var timer: Timer?
     private var hold = Hold()
     private var presses: UInt32 = 0        // key and mouse presses counted by macOS when Option went down
@@ -22,14 +27,15 @@ final class NiqqudChart {
     init(app: AppDelegate) { self.app = app }
 
     func load() {
-        on = UserDefaults.standard.object(forKey: Self.settingKey) as? Bool ?? true
+        on = Set(Self.charts.filter { UserDefaults.standard.object(forKey: $0.key) as? Bool ?? true }.map { $0.lang })
         update()
     }
 
-    func setOn(_ value: Bool) {
-        on = value
-        UserDefaults.standard.set(on, forKey: Self.settingKey)
-        app.log("niqqud chart: \(on ? "on" : "off")")
+    func set(_ chart: Int, on value: Bool) {
+        let c = Self.charts[chart]
+        if value { on.insert(c.lang) } else { on.remove(c.lang) }
+        UserDefaults.standard.set(value, forKey: c.key)
+        app.log("chart for \(c.lang): \(value ? "on" : "off")")
         update()
     }
 
@@ -38,7 +44,7 @@ final class NiqqudChart {
         timer = nil
         panel?.orderOut(nil)
         hold = Hold()
-        guard on else { return }
+        guard !on.isEmpty else { return }
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
         t.tolerance = 0.02
         RunLoop.main.add(t, forMode: .common)
@@ -69,7 +75,7 @@ final class NiqqudChart {
 
     private func show() -> Bool {
         let id = InputSources.currentID()
-        guard let layout = SmartSwitch.keyboardLayouts().first(where: { $0.id == id }), case let marks = Self.marks(layout), !marks.isEmpty, let primary = NSScreen.screens.first else { return false }
+        guard let layout = SmartSwitch.keyboardLayouts().first(where: { $0.id == id }), on.contains(Self.chartLang(layout)), case let marks = Self.marks(layout), !marks.isEmpty, let primary = NSScreen.screens.first else { return false }
         let running = NSWorkspace.shared.frontmostApplication
         front = running?.processIdentifier
         let window = running.flatMap { CapsBadge.windowRect($0.processIdentifier) }
@@ -87,7 +93,7 @@ final class NiqqudChart {
         let screen = NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? primary
         let p = panel ?? Self.makePanel()
         panel = p
-        p.contentView = ChartView(marks, rightToLeft: SmartSwitch.twoLetter(layout.lang) != "fr") { [weak self] in self?.typeMark($0) }
+        p.contentView = ChartView(marks, rightToLeft: Self.chartLang(layout) != "fr") { [weak self] in self?.typeMark($0) }
         p.setFrame(NSRect(origin: Self.origin(caret: anchor, size: size, screen: screen.visibleFrame), size: size), display: true)
         p.orderFrontRegardless()
         return true
@@ -194,16 +200,7 @@ final class NiqqudChart {
         return nil
     }
 
-    // What the setting's text says about the enabled keyboards that have a chart.
-    static func kinds() -> String {
-        var kinds: [String] = []
-        for layout in SmartSwitch.keyboardLayouts() where !marks(layout).isEmpty {
-            let lang = SmartSwitch.twoLetter(layout.lang)
-            let kind = lang == "ar" ? "vowel marks on Arabic" : lang == "fr" ? "É, œ, « on French" : "niqqud on Hebrew"
-            if !kinds.contains(kind) { kinds.append(kind) }
-        }
-        return kinds.joined(separator: "; ")
-    }
+    static func chartLang(_ layout: KeyLayout) -> String { isHebrew(layout) ? "he" : SmartSwitch.twoLetter(layout.lang) }
 
     // The marks a Hebrew keyboard types with Option, and with Shift+Option.
     private static func hebrewMarks(_ layout: KeyLayout) -> [Mark] {
@@ -356,5 +353,5 @@ final class NiqqudChart {
 }
 
 extension AppDelegate {
-    @objc func niqqudBoxClicked(_ sender: NSButton) { niqqud.setOn(sender.state == .on) }
+    @objc func chartBoxClicked(_ sender: NSButton) { niqqud.set(sender.tag, on: sender.state == .on) }
 }
