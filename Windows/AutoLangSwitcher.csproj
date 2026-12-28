@@ -30,6 +30,8 @@
   <!-- Pictures for the Help tab (made by running AutoLangSwitcher.exe with the screenshots option), found by file name. -->
   <ItemGroup>
     <EmbeddedResource Include="Help\*.png" LogicalName="%(Filename)%(Extension)" />
+    <!-- The Help tab's translations, shared with the download site. -->
+    <EmbeddedResource Include="..\docs\lang\*.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">

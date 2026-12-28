@@ -1082,6 +1082,7 @@ partial class AutoLangSwitcherContext
         AppKeysSelfTest(check);
         SavedFile.SelfTest(check);
         Startup.SelfTest(check);
+        HelpSelfTest(check);
         List<string> off = OffAppsOf("My Editor.exe\r\n  vim \r\na.exe, b\r\n\r\n"), keep = KeepWordsOf(",usv akt,\r\nabc, d;e\r\n,\r\n");
         check(string.Join("|", off.ToArray()) == "My Editor.exe|vim.exe|a.exe|b.exe", "smart switch off list: names with spaces stay whole");
         check(string.Join("|", keep.ToArray()) == ",usv|akt|abc|d;e", "never-change list: words with the comma key stay whole");
