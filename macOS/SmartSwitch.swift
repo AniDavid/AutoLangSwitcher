@@ -805,14 +805,18 @@ final class SmartSwitch {
     // Longer words go to the dictionary.
     static let shortWords: [String: Set<String>] = [
         "en": words("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh ok on or ox pi so to uh um up us we ya ye yo"),
-        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1} \u{05D4}\u{05D9} \u{05D9}\u{05D5}"),
+        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1} \u{05D4}\u{05D9} \u{05D9}\u{05D5} \u{05E9}\u{05D9} \u{05E6}\u{05D3} \u{05D7}\u{05D3} \u{05E6}\u{05E8} \u{05D4}\u{05D3} \u{05E4}\u{05E8} \u{05D0}\u{05D3} \u{05E9}\u{05D3} \u{05E0}\u{05D8} \u{05D5}\u{05D9} \u{05E4}\u{05DF}"),
     ]
+
+    // Names that no dictionary has and that would be changed. With their capital: "jo" may be the Hebrew word for hot.
+    // (The last one is Adel, in Hebrew.)
+    static let names: Set<String> = words("Di Jo Vi \u{05D0}\u{05D3}\u{05DC}")
 
     // True or false, or nil when there is neither a macOS dictionary nor letter statistics.
     static func isWord(_ lang: String, _ w: String) -> Bool? {
         if w.isEmpty || !w.allSatisfy({ $0.isLetter }) { return false }
         let lower = w.lowercased()
-        if abbreviations.contains(lower) || myWords.contains(lower) { return true }
+        if abbreviations.contains(lower) || myWords.contains(lower) || names.contains(w) { return true }
         let two = twoLetter(lang)
         if let short = shortWords[two], w.count <= 2 { return short.contains(lower) }
         // A word in capitals ("AKUO", typed with Caps Lock on) is checked in lower case, as spell checkers may accept
@@ -892,6 +896,15 @@ final class SmartSwitch {
             check(!isWrongLanguage(w, en.lang, typedOn(w, en, he), he.lang), "'\(w)' is left alone")
         }
         check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
+        for w in ["ah", "ms", "js", "mr", "vs", "pr", "ts", "as", "by", "uh", "pi", "tsk"] {
+            check(!isWrongLanguage(typedOn(w, en, he) ?? "", he.lang, w, en.lang), "the Hebrew word or name on the keys '\(w)' is left alone")
+        }
+        for w in ["Di", "Jo", "Vi"] {
+            check(!isWrongLanguage(w, en.lang, typedOn(w.lowercased(), en, he), he.lang), "the name '\(w)' is left alone")
+        }
+        check(isWrongLanguage("jo", en.lang, typedOn("jo", en, he), he.lang), "'jo' is caught as the Hebrew word for hot")
+        check(fixStart(["as", "hello"].map { typedOn($0, en, he) ?? "" }, he.lang, ["as", "hello"], en.lang) == 0,
+              "'as hello' typed on the Hebrew keyboard: 'as' is changed with hello")
         // Hebrew acronyms, given as typed on the English keyboard.
         func acronym(_ w: String) -> String? {
             guard var k = keys(w, en) else { return nil }

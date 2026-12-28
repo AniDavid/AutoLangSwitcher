@@ -986,15 +986,19 @@ partial class AutoLangSwitcherContext
     {
         { "en", new HashSet<string>(("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh " +
             "ok on or ox pi so to uh um up us we ya ye yo").Split(' ')) },
-        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1 \u05D4\u05D9 \u05D9\u05D5".Split(' ')) },
+        { "he", new HashSet<string>("\u05E9\u05DC \u05D0\u05EA \u05D6\u05D4 \u05D6\u05D5 \u05DC\u05D0 \u05DB\u05DF \u05DE\u05D4 \u05DE\u05D9 \u05E2\u05DC \u05D0\u05DD \u05D2\u05DD \u05E8\u05E7 \u05E2\u05DD \u05D9\u05E9 \u05D0\u05D6 \u05D3\u05D9 \u05D4\u05DD \u05D4\u05DF \u05DC\u05D9 \u05DC\u05D5 \u05DC\u05DA \u05DC\u05D4 \u05D1\u05D5 \u05D1\u05D4 \u05D1\u05D9 \u05E4\u05D4 \u05E9\u05DD \u05DB\u05DC \u05D0\u05DA \u05DB\u05D9 \u05E0\u05D0 \u05D0\u05DC \u05D0\u05E3 \u05E2\u05D3 \u05D0\u05D9 \u05D0\u05D5 \u05D1\u05DF \u05D1\u05EA \u05D0\u05D1 \u05D0\u05D7 \u05D9\u05D3 \u05E4\u05D9 \u05D7\u05D9 \u05E7\u05D5 \u05E6\u05D5 \u05D2\u05DF \u05D3\u05D2 \u05D7\u05D2 \u05E2\u05E5 \u05D2\u05D1 \u05D7\u05DD \u05E7\u05E8 \u05E8\u05E2 \u05E2\u05D6 \u05D0\u05E9 \u05D9\u05DD \u05D7\u05DF \u05D2\u05DC \u05E8\u05D1 \u05D4\u05E8 \u05DB\u05E3 \u05D3\u05E3 \u05E1\u05DC \u05D2\u05E8 \u05DE\u05E1 \u05EA\u05DF \u05E7\u05D7 \u05E9\u05D1 \u05E8\u05D3 \u05E6\u05D0 \u05D1\u05D0 \u05D6\u05D6 \u05E0\u05E2 \u05DB\u05DA \u05D0\u05D4 \u05D3\u05DD \u05E9\u05DF \u05DC\u05D1 \u05E2\u05D8 \u05E6\u05D1 \u05EA\u05D4 \u05E1\u05D1 \u05D4\u05D9 \u05D9\u05D5 \u05E9\u05D9 \u05E6\u05D3 \u05D7\u05D3 \u05E6\u05E8 \u05D4\u05D3 \u05E4\u05E8 \u05D0\u05D3 \u05E9\u05D3 \u05E0\u05D8 \u05D5\u05D9 \u05E4\u05DF".Split(' ')) },
     };
+
+    // Names that no dictionary has and that would be changed. With their capital: "jo" may be the Hebrew word for hot.
+    // (The last one is Adel, in Hebrew.)
+    static readonly HashSet<string> Names = new HashSet<string>("Di Jo Vi \u05D0\u05D3\u05DC".Split(' '));
 
     // True or false, or null when there is neither a Windows dictionary nor letter statistics.
     static bool? IsWord(string lang, string w)
     {
         if (w.Length == 0) return false;
         foreach (char c in w) if (!char.IsLetter(c)) return false;
-        if (Abbreviations.Contains(w.ToLowerInvariant()) || myWords.Contains(w)) return true;
+        if (Abbreviations.Contains(w.ToLowerInvariant()) || myWords.Contains(w) || Names.Contains(w)) return true;
         HashSet<string> shortWords;
         if (ShortWords.TryGetValue(TwoLetter(lang), out shortWords) && w.Length <= MaxLength(shortWords))
             return shortWords.Contains(w.ToLowerInvariant());
@@ -1108,6 +1112,12 @@ partial class AutoLangSwitcherContext
         check(IsWrongLanguage(TextOf(KeysOf("i", en), he), LangOf(he), "i", LangOf(en)), "'i' typed on the Hebrew keyboard is caught");
         foreach (string w in new string[] { "hello", "api", "london", "json", "cmd" })
             check(!IsWrongLanguage(w, LangOf(en), TextOf(KeysOf(w, en), he), LangOf(he)), "'" + w + "' is left alone");
+        foreach (string w in new string[] { "ah", "ms", "js", "mr", "vs", "pr", "ts", "as", "by", "uh", "pi", "tsk" })
+            check(!IsWrongLanguage(TextOf(KeysOf(w, en), he), LangOf(he), w, LangOf(en)), "the Hebrew word or name on the keys '" + w + "' is left alone");
+        foreach (string w in new string[] { "Di", "Jo", "Vi" })
+            check(!IsWrongLanguage(w, LangOf(en), TextOf(KeysOf(w.ToLowerInvariant(), en), he), LangOf(he)), "the name '" + w + "' is left alone");
+        check(IsWrongLanguage("jo", LangOf(en), TextOf(KeysOf("jo", en), he), LangOf(he)), "'jo' is caught as the Hebrew word for hot");
+        RunCheck(check, he, en, TextOf(KeysOf("as", en), he) + " " + TextOf(KeysOf("hello", en), he), 0, "'as hello' typed on the Hebrew keyboard: 'as' is changed with hello");
         // Runs of words: { words as meant in Hebrew/English, expected first word to change (-1: none) }
         RunCheck(check, en, he, "do akuo", 0, "'do akuo': 'do' (gam) is changed together with shalom");
         RunCheck(check, en, he, "went to akuo", 2, "'went to akuo': 'to' stays English like 'went'");
