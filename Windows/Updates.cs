@@ -12,6 +12,7 @@ using Microsoft.Win32;
 partial class AutoLangSwitcherContext
 {
     const string ReleasesPage = "https://github.com/AniDavid/AutoLangSwitcher/releases/latest";
+    const string DownloadPage = "https://anidavid.github.io/AutoLangSwitcher/";
     const string LatestApi = "https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases/latest";
 
     bool autoUpdateCheck = true;
@@ -66,15 +67,22 @@ partial class AutoLangSwitcherContext
     {
         string installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AutoLangSwitcher");
         return string.Equals(Path.GetDirectoryName(Application.ExecutablePath), installed, StringComparison.OrdinalIgnoreCase) &&
-            File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe"));
+            File.Exists(WingetPath);
     }
 
-    // What the console window runs: the upgrade, then this app again. On failure (for example winget doesn't list
-    // the new version yet, a little while after the GitHub release) it waits for a key so the message can be read.
-    static string WingetCommand(string exe)
+    static string WingetPath
     {
-        return "/c \"winget upgrade --id AniDavid.AutoLangSwitcher --exact --accept-source-agreements --accept-package-agreements" +
-            " || pause & start \"\" \"" + exe + "\" --after-update\"";   // || also catches winget's negative error codes
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe"); }
+    }
+
+    // What the console window runs: the upgrade, then this app again. winget is run by its full path, as its folder isn't
+    // in every user's PATH. On failure (winget is broken, or doesn't list the new version yet, a little while after the
+    // GitHub release) it opens the download page and waits for a key, so the message can be read.
+    static string WingetCommand(string winget, string exe)
+    {
+        return "/c \"\"" + winget + "\" upgrade --id AniDavid.AutoLangSwitcher --exact --accept-source-agreements --accept-package-agreements" +
+            " || (echo. & echo winget could not install the update. Opening the download page: run the installer from there." +
+            " & start \"\" \"" + ReleasesPage + "\" & pause) & start \"\" \"" + exe + "\" --after-update\"";   // || also catches winget's negative error codes
     }
 
     void GetUpdate(bool ask)
@@ -85,7 +93,7 @@ partial class AutoLangSwitcherContext
             return;
         try
         {
-            Process.Start(new ProcessStartInfo("cmd.exe", WingetCommand(Application.ExecutablePath)) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("cmd.exe", WingetCommand(WingetPath, Application.ExecutablePath)) { UseShellExecute = true });
             Log("update: winget upgrade to " + newVersion + " started, closing");
             ExitThread();   // the installer can't replace a running exe
         }
@@ -177,9 +185,11 @@ partial class AutoLangSwitcherContext
             new Version(current.Major, current.Minor, Math.Max(current.Build, 0))) > 0;
     }
 
-    void OpenReleasesPage()
+    void OpenReleasesPage() { OpenPage(ReleasesPage); }
+
+    void OpenPage(string url)
     {
-        try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) { Log("could not open the download page: " + ex.Message); }
     }
 
@@ -190,7 +200,9 @@ partial class AutoLangSwitcherContext
         check(IsNewer(new Version("1.2.2"), new Version("1.2.1.0")), "1.2.2 is newer than 1.2.1.0");
         check(IsNewer(new Version("1.10.0"), new Version("1.9.0.0")), "1.10.0 is newer than 1.9.0.0");
         check(!IsNewer(new Version("1.2.1"), new Version("1.2.1.0")), "1.2.1 is not newer than 1.2.1.0");
-        check(WingetCommand(@"C:\Program Files\AutoLangSwitcher\AutoLangSwitcher.exe").EndsWith(
+        check(WingetCommand(@"C:\Users\A B\winget.exe", "x.exe").StartsWith("/c \"\"C:\\Users\\A B\\winget.exe\" upgrade "),
+            "winget is run by its full path (quoted), so it needn't be in the PATH");
+        check(WingetCommand("winget.exe", @"C:\Program Files\AutoLangSwitcher\AutoLangSwitcher.exe").EndsWith(
             "& start \"\" \"C:\\Program Files\\AutoLangSwitcher\\AutoLangSwitcher.exe\" --after-update\""),
             "after winget upgrade, the installed app is started again (its path quoted)");
     }

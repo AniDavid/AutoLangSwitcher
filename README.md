@@ -41,7 +41,7 @@ The **Help** tab in the Settings window (or **Help** in the tray menu) is a full
 3. Click **Yes** when Windows asks for admin rights. AutoLangSwitcher needs them to switch the keyboard in programs that run as administrator.
 4. The first time it starts, a **Welcome** window asks for the main settings: **Start with Windows**, **Check for updates once a day** and **Smart Keyboard Auto Switch**. Upgrades keep your settings, so it shows only once. You can change them later on the **General** tab (double-click the blue keyboard icon with the green arrow in the tray).
 
-**Or use winget:** `winget install AniDavid.AutoLangSwitcher` (and `winget upgrade AniDavid.AutoLangSwitcher` for new versions).
+**Or use winget:** `winget install AniDavid.AutoLangSwitcher` (and `winget upgrade AniDavid.AutoLangSwitcher` for new versions). If Windows says that `winget` is not recognized, use the installer below: it's the same app. To get winget, install or update **App Installer** from the Microsoft Store, then open a new terminal window.
 
 **Or use the installer:** download [AutoLangSwitcher.msi](https://github.com/AniDavid/AutoLangSwitcher/releases/latest/download/AutoLangSwitcher.msi) from the [latest release](https://github.com/AniDavid/AutoLangSwitcher/releases/latest) and run it. It installs to `C:\Program Files\AutoLangSwitcher`, adds a Start menu shortcut and starts the app, which shows the Welcome window on a new install. Uninstall it from **Settings → Apps**; this also turns off **Start with Windows**. Your remembered programs in `%APPDATA%` are kept. The installer isn't digitally signed, so Windows shows a SmartScreen warning: click **More info → Run anyway**.
 
@@ -56,7 +56,7 @@ Developers can also open `AutoLangSwitcher.sln` in Visual Studio. It builds a .N
 | **Pause** | Temporarily stops switching languages (and the app keys). |
 | **App keys** | The F keys you set to open apps. Click one to open its app, or **Change...** to choose apps. |
 | **Check for updates...** | Asks GitHub for the latest version. If there's a newer one, the tray icon gets a red dot and the item changes to **Install version X...**, which upgrades it with winget and starts it again (Windows asks for permission). A copy built with `build.bat`, or a PC without winget, gets the download page instead. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
-| **About AutoLangSwitcher** | Shows the version and credits. |
+| **About AutoLangSwitcher** | Shows the version, credits and a link to the download page. |
 | **Exit** | Closes AutoLangSwitcher. |
 
 While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **A**, and a small orange **A** appears under the text cursor. In programs that don't say where their text cursor is (WhatsApp, for example), a bigger one shows at the bottom middle of the window instead. To hide it, untick **Show an orange A next to the text cursor while Caps Lock is on** on the **General** tab.
@@ -77,7 +77,7 @@ While **Caps Lock** is on, the tray keyboard turns orange and shows a capital **
 
 **App keys** (Windows and macOS, none set by default): hold one of F1 to F12 for half a second to open an app, or bring it to the front if it's already open. A quick press works as usual, so F5 still refreshes. Choose the apps on the **App keys** tab, or turn the feature off there. Other keys, and combinations like Alt+F4, are never touched.
 
-**Niqqud chart** (Windows and macOS, on by default): hold Alt (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Alt still held, or click the mark. Turn it off on the **General** tab. On Windows it needs the keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt. On macOS hold Option instead; clicking a mark needs the **Accessibility** permission.
+**Niqqud chart** (Windows and macOS, on by default): hold Alt (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key. Type the letter, then press the mark's key with Alt still held, or click the mark. If you know the key, right Alt and the key work right away, without waiting for the chart: ק kamatz, פ patah, צ tsere, ס segol, ח hiriq, ש sheva, ו holam, ד dagesh, `\` kubutz. Turn it off on the **General** tab. On Windows it needs the keyboard called Hebrew (Standard); the older Hebrew keyboard has no niqqud on Right Alt. On macOS hold Option instead; clicking a mark needs the **Accessibility** permission.
 
 **Arabic and French charts** (Windows and macOS): the same chart for the Arabic vowel marks, and for French characters that are hard to find on the keyboard, such as É, À, œ and «. Hold the left Alt (Option on a Mac). People who write Arabic or French haven't tried these yet: if something is wrong, please [open an issue](https://github.com/AniDavid/AutoLangSwitcher/issues).
 
@@ -93,6 +93,7 @@ Typed "ghbdtn" when you meant "привет", or "akuo" when you meant "שלום
 - It checks words with the spelling dictionaries built into Windows, plus built-in letter statistics for English, Hebrew, Russian, Ukrainian, Arabic, Greek, French, German, Italian and Spanish. Only your installed keyboard languages are used, and nothing is downloaded.
 - Short words that are real in both languages are decided by context: up to 3 earlier words are fixed together with a clearly wrong word. For example, with English and Hebrew keyboards, "do" is also the Hebrew word "גם" on the same keys: "do akuo" becomes "גם שלום", while "I went to akuo" keeps its English "to".
 - Words that aren't in any dictionary, like names, are left alone. If it changes a word you didn't want changed, press the fix key right away to put it back. That word goes on the **Never change these words** list on the **Words** tab, where you can also add or remove words yourself. Slang or a name the dictionary doesn't know goes in **My words**, on the same tab: it's left alone, and fixed when you type it on the wrong keyboard, just like a dictionary word. My words is one list for all your keyboard languages: write each word in its own language's letters, for example "yeet" for English, "סבבה" (sababa) for Hebrew and "норм" (norm) for Russian.
+- Hebrew acronyms are recognized by their shape: a few letters, a quote mark and one last letter, with or without an ending (מנכ"לית, דו"חות). Typed on the Hebrew keyboard, צה"ל is left alone; typed on the English one ("mv"k"), it is changed to Hebrew. (Not when the part before the quote mark is an English word of three letters or more.)
 - For Hebrew: an English word with a Hebrew prefix or plural ending glued on, like "הwebserver" (the webserver) or "serverים" (servers) typed all on the Hebrew keyboard, is fixed too: only the English part changes, and the keyboard stays in Hebrew. (This needs a Hebrew spelling dictionary, which Windows has; without one, the Hebrew-looking letters may pass as Hebrew.)
 - A word that is real in both languages (for example "tbh", typed when you meant the Hebrew "אני") looks right, so nothing is suggested. Press the fix key right after it anyway (before typing anything else) to change it to your other keyboard language; press it again to put it back.
 - Noticed only after a whole sentence or paragraph? Select it and press the fix key: the selection is changed to your other keyboard language, and the keyboard switches too. Your clipboard is kept. With nothing selected, the key does what it normally does in that program. On macOS the same is in the right-click menu of selected text: **Services → Fix Keyboard Language**, which works even with Smart Keyboard Auto Switch off.
@@ -142,7 +143,7 @@ Requires macOS 11 (Big Sur) or later.
 | **Pause** | Temporarily stops switching (and the app keys). |
 | **App keys** | The F keys you set to open apps. Click one to open its app, or **Change…** to choose apps. |
 | **Check for Updates…** | Asks GitHub for the latest version. If there's a newer one, the menu bar icon gets a red dot and the item changes to **Download Version X…**. It also checks once a day by itself (untick **Check for updates once a day** on the **General** tab to stop that). |
-| **About AutoLangSwitcher** | Shows the version and credits. |
+| **About AutoLangSwitcher** | Shows the version, credits and a link to the download page. |
 | **Quit AutoLangSwitcher** | Closes it. |
 
 While **Caps Lock** is on, the menu bar keyboard turns orange and shows a capital **A**.

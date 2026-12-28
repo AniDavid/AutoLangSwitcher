@@ -492,13 +492,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             Created by AniDavid
             Built with the help of Claude (Anthropic)
-            """
+
+            Download page:
+            """ + " "
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.labelColor,
+        ]
+        let text = NSMutableAttributedString(string: credits, attributes: attributes)
+        var linked = attributes
+        linked[.link] = URL(string: "https://anidavid.github.io/AutoLangSwitcher/")
+        text.append(NSAttributedString(string: "anidavid.github.io/AutoLangSwitcher", attributes: linked))
         NSApp.activate(ignoringOtherApps: true)   // menu bar apps are in the background; bring the panel forward
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: credits, attributes: [
-                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
-                .foregroundColor: NSColor.labelColor,
-            ]),
+            .credits: text,
         ])
     }
 

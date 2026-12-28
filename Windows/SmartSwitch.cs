@@ -24,7 +24,7 @@ partial class AutoLangSwitcherContext
     const int LookBack = 3;   // earlier words of the same run that a fix may also change
     const int No = 0, Ambiguous = 1, Clear = 2;   // is a word typed in the wrong language?
 
-    struct Stroke { public uint Vk, Sc; public bool Shift, AltGr, Caps; }
+    struct Stroke { public uint Vk, Sc; public bool Shift, AltGr, Caps; public char Quote; }   // Quote: see IsQuote
     struct TypedWord { public Stroke[] Keys; public IntPtr Layout; public Task<bool> Secret; }   // Secret: see InPasswordField
 
     // Keys the user can pick to apply (or undo) a fix. Only swallowed while a fix is waiting.
@@ -526,9 +526,33 @@ partial class AutoLangSwitcherContext
             word.Add(s);
             return false;
         }
+        // A quote mark right after a letter may be inside a Hebrew acronym (see IsAcronym), so it stays in the word.
+        if (IsQuote(c) && word.Count > 0 && FindLayout("he") != IntPtr.Zero)
+        {
+            if (word.Exists(delegate(Stroke k) { return k.Quote != '\0'; })) EndWord(fg, c.ToString());   // a closing quote
+            else
+            {
+                s.Quote = c;
+                word.Add(s);
+            }
+            return false;
+        }
         if (c != '\0' && WordEnders.IndexOf(c) >= 0) EndWord(fg, c.ToString());
         else EndRun();   // Tab, arrows, digits... end it without a check
         return false;
+    }
+
+    // Letters after a quote mark that don't make the word a Hebrew acronym: the word starts after the quote.
+    void SplitAtQuote(IntPtr layout)
+    {
+        int quote = word.FindIndex(delegate(Stroke k) { return k.Quote != '\0'; });
+        if (quote < 0) return;
+        // Comma and period keys at the end may be punctuation after the acronym.
+        int end = word.Count;
+        while (end > quote + 1 && WordEnders.IndexOf(CharOf(word[end - 1], layout)) >= 0) end--;
+        if (end - quote - 1 < 2 || LooksAcronym(word.ToArray(), layout) || LooksAcronym(word.GetRange(0, end).ToArray(), layout)) return;
+        word.RemoveRange(0, quote + 1);
+        history.Clear();
     }
 
     // The word ended with Space or punctuation (`ender`, already typed): check it once the hook returns.
@@ -550,7 +574,7 @@ partial class AutoLangSwitcherContext
         word.Clear();
         // Punctuation ends the run too, also when its key went into the word as a letter ("akuo,").
         char last = CharOf(w.Keys[w.Keys.Length - 1], w.Layout);
-        if (ender != " " || (last != '\0' && WordEnders.IndexOf(last) >= 0))
+        if (ender != " " || IsQuote(last) || (last != '\0' && WordEnders.IndexOf(last) >= 0))
         {
             history.Clear();
             return;
@@ -561,6 +585,7 @@ partial class AutoLangSwitcherContext
 
     TypedWord TakeWord(IntPtr fg)
     {
+        SplitAtQuote(Win32.LayoutOf(fg));
         TypedWord w = new TypedWord();
         w.Keys = word.ToArray();
         w.Layout = Win32.LayoutOf(fg);
@@ -748,7 +773,7 @@ partial class AutoLangSwitcherContext
         if (!smartOn || Win32.GetForegroundWindow() != hwnd || !IsSafe(w.Secret)) return;
         Stroke[] keys = w.Keys;
         char last = CharOf(keys[keys.Length - 1], w.Layout);
-        if (keys.Length > 1 && last != '\0' && WordEnders.IndexOf(last) >= 0)
+        if (keys.Length > 1 && last != '\0' && WordEnders.IndexOf(last) >= 0 && !LooksAcronym(keys, w.Layout))
         {
             // "akuo," with the comma key: keep the comma as it is
             Array.Resize(ref keys, keys.Length - 1);
@@ -891,6 +916,7 @@ partial class AutoLangSwitcherContext
     static int Judge(string typed, string lang, string meant, string otherLang)
     {
         if (typed == null || meant == null) return No;
+        if (TwoLetter(otherLang) == "he" && IsAcronym(typed, lang, meant)) return Clear;
         foreach (char c in meant) if (!char.IsLetter(c)) return No;
         string bare = typed.Trim(',', '.', ';', '\'', '"', '/', '[', ']', '`');
         if (IsWord(otherLang, meant) != true) return No;
@@ -905,6 +931,45 @@ partial class AutoLangSwitcherContext
         bool looksNormal = bare.Length >= 3 && LetterStats.Has(a) && LetterStats.Has(b) &&
             LetterStats.Margin(b, meant) >= LetterStats.Margin(a, bare);
         return looksNormal ? No : Clear;
+    }
+
+    // The quote mark in Hebrew acronyms: the plain one, or the Hebrew gershayim.
+    static bool IsQuote(char c) { return c == '"' || c == '\u05F4'; }
+
+    // What may follow an acronym's last letter: -i, -it, -im, -ot and the like, as in the words for
+    // "female manager" (mankalit) and "reports" (dochot).
+    static readonly HashSet<string> AcronymEndings = new HashSet<string>(new string[]
+    {
+        "", "\u05D9", "\u05D9\u05EA", "\u05D9\u05DD", "\u05D5\u05EA", "\u05D9\u05D9\u05DD", "\u05D9\u05D5\u05EA",
+        "\u05E0\u05D9\u05E7", "\u05E0\u05D9\u05E7\u05D9\u05DD",
+    });
+
+    // The shape of a Hebrew acronym: Hebrew letters, a quote mark, one letter and maybe an ending ('mv"k' for Tzahal).
+    // Not when what follows the quote is punctuation here ('Dana",': the comma key is the Hebrew letter tav).
+    static bool IsAcronymShape(string typed, string meant)
+    {
+        if (typed == null || meant == null || typed.Length != meant.Length) return false;
+        int quote = meant.IndexOfAny(new char[] { '"', '\u05F4' });
+        if (quote < 1 || quote > meant.Length - 2 || !IsQuote(typed[quote]) || !char.IsLetter(typed[quote + 1])) return false;
+        for (int i = 0; i < meant.Length; i++)
+            if (i != quote && (meant[i] < '\u05D0' || meant[i] > '\u05EA')) return false;
+        return AcronymEndings.Contains(meant.Substring(quote + 2));
+    }
+
+    static bool LooksAcronym(Stroke[] keys, IntPtr layout)
+    {
+        IntPtr he = FindLayout("he");
+        return he != IntPtr.Zero && IsAcronymShape(TextOf(keys, layout), TextOf(keys, he));
+    }
+
+    // A Hebrew acronym typed on another keyboard. No dictionary is asked, as few acronyms are in one. Typed on the
+    // Hebrew keyboard it is left alone: with the quote mark in it, it is no word of another language.
+    // Not when the part before the quote is a real word here ('said"I': a missing space).
+    static bool IsAcronym(string typed, string lang, string meant)
+    {
+        if (!IsAcronymShape(typed, meant)) return false;
+        int quote = typed.IndexOfAny(new char[] { '"', '\u05F4' });
+        return quote < 3 || IsWord(lang, typed.Substring(0, quote)) != true;   // 'gu"s' is a lawyer: short ones prove nothing
     }
 
     // Acronyms and chat abbreviations people type in lower case, and "i". Windows' dictionary doesn't know
@@ -955,6 +1020,7 @@ partial class AutoLangSwitcherContext
 
     static char CharOf(Stroke s, IntPtr hkl)
     {
+        if (s.Quote != '\0') return s.Quote;   // not always on the same key: British keyboards have it on 2
         return Win32.CharOf(s.Vk, s.Sc, s.Shift, s.AltGr, s.Caps, hkl);
     }
 
@@ -1049,6 +1115,22 @@ partial class AutoLangSwitcherContext
         RunCheck(check, en, he, "to do so", -1, "'to do so': all ambiguous, left alone");
         RunCheck(check, en, he, "hello world", -1, "'hello world' is left alone");
         RunCheck(check, en, he, "akuo tbh", 0, "'akuo tbh': 'tbh' (the Hebrew word for I) is changed with shalom");
+        // Hebrew acronyms, given as typed on the English keyboard.
+        Func<string, IntPtr, string> acronym = delegate(string keys, IntPtr hkl)
+        {
+            Stroke[] k = KeysOf(keys, en);
+            for (int i = 0; i < k.Length; i++) if (IsQuote(keys[i])) k[i].Quote = keys[i];
+            return TextOf(k, hkl);
+        };
+        string tzahal = "\u05E6\u05D4\"\u05DC";
+        check(acronym("mv\"k", he) == tzahal, "keys m-v-quote-k on the Hebrew layout give the acronym Tzahal");
+        foreach (string w in new string[] { "mv\"k", "s\"r", "g\"h", "trv\"c", ",b\"l", "MV\"K", "nbf\"kh,", "su\"ju,", "hu\"rho", "mv\"kh" })
+            check(IsWrongLanguage(w, LangOf(en), acronym(w.ToLowerInvariant(), he), LangOf(he)), "'" + w + "' is caught as a Hebrew acronym");
+        foreach (string w in new string[] { "said\"i", "hello\"", "hello\",", "dana\",", "dana\".", "mv\"kkk" })
+            check(!IsWrongLanguage(w, LangOf(en), acronym(w, he), LangOf(he)), "'" + w + "' is not taken for a Hebrew acronym");
+        IntPtr acronymRest;
+        check(!IsWrongLanguage(tzahal, LangOf(he), "mv\"k", LangOf(en)) &&
+            GluedMeant(KeysOf("mv\"k", en), he, tzahal, out acronymRest) == null, "an acronym typed on the Hebrew keyboard is left alone");
         // "hELLO": Caps Lock on, Shift held for the first letter.
         Stroke[] slip = KeysOf("hello", en);
         for (int i = 0; i < slip.Length; i++) slip[i].Caps = true;

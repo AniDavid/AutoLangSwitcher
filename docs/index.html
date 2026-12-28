@@ -177,6 +177,7 @@
     </ol>
     <p class="or">Or install it from the command line:</p>
     <div class="cmd"><code>winget install AniDavid.AutoLangSwitcher</code><button type="button" class="copy">Copy</button></div>
+    <p class="or">If Windows says that <code>winget</code> is not recognized, use the installer above: it is the same app.</p>
   </section>
 
   <section class="steps" id="mac" hidden>
@@ -232,7 +233,7 @@
     });
   });
   // Asks GitHub, at most once an hour: it allows 60 requests an hour from one address, and every language is a new
-  // page. Refused or offline: the last answer, or null.
+  // page. Refused or offline: the last answer if it is less than a day old, or null.
   function github(url, headers) {
     var old = null;
     try { old = JSON.parse(localStorage.getItem(url)); } catch (e) {}
@@ -241,7 +242,7 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (data) {
-        if (!data) return old && old.data;
+        if (!data) return old && Date.now() - old.time < 86400000 ? old.data : null;
         try { localStorage.setItem(url, JSON.stringify({ time: Date.now(), data: data })); } catch (e) {}
         return data;
       });
@@ -253,17 +254,32 @@
         document.getElementById("stars").textContent = " \u00b7 " + repo.stargazers_count.toLocaleString("en-US");
     })
     .catch(function () {});
+  // A tab left open (tablets keep them for days) gets the current page when the user comes back to it.
+  var opened = Date.now();
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() - opened > 3600000) location.reload();
+  });
+  // The newest version this page itself knows, from its Mac download link: shown until GitHub answers, and instead of
+  // a saved answer that is older than this page.
+  var known = /\/v(\d+)\.(\d+)\.(\d+)\//.exec(document.querySelector('#mac a[href$=".dmg"]').href).slice(1).map(Number);
+  function isOlder(tag) {
+    var v = tag.replace(/^v/, "").split(".").map(Number);
+    for (var i = 0; i < 3; i++) if ((v[i] || 0) !== known[i]) return (v[i] || 0) < known[i];
+    return false;
+  }
+  function showVersion(v) { document.getElementById("version").textContent = T("Version " + v); }
   // The releases from GitHub, with their notes as HTML (GitHub sanitizes it): the version next to the download
   // button, and the Version history. The page works without them.
   langReady.then(function () {
+    showVersion(known.join("."));
     return github("https://api.github.com/repos/AniDavid/AutoLangSwitcher/releases?per_page=100",
         { Accept: "application/vnd.github.html+json" });
   })
     .then(function (list) {
       if (!list) return;
       list = list.filter(function (r) { return !r.draft && !r.prerelease; });
-      if (!list.length) return;
-      document.getElementById("version").textContent = T("Version " + list[0].tag_name.replace(/^v/, ""));
+      if (!list.length || isOlder(list[0].tag_name)) return;
+      showVersion(list[0].tag_name.replace(/^v/, ""));
       // Every download of every release file (Windows installer and Mac app), updates and winget installs included.
       var total = 0;
       list.forEach(function (r) { r.assets.forEach(function (a) { total += a.download_count; }); });
