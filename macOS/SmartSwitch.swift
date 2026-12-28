@@ -7,7 +7,7 @@ import Cocoa
 import Carbon
 import IOKit.hidsystem
 
-struct KeyStroke { var code: UInt16; var shift, option, caps: Bool }
+struct KeyStroke { var code: UInt16; var shift, option, caps: Bool; var quote: Character? = nil }   // quote: see isQuote
 struct TypedWord { var keys: [KeyStroke]; var source: String }   // source: input source id
 struct KeyLayout { let id: String; let lang: String; let data: Data }
 
@@ -293,7 +293,7 @@ final class SmartSwitch {
             endRun()   // paused, a shortcut, or a password field: not part of a word
             return false
         }
-        let s = KeyStroke(code: code, shift: flags.contains(.maskShift), option: flags.contains(.maskAlternate),
+        var s = KeyStroke(code: code, shift: flags.contains(.maskShift), option: flags.contains(.maskAlternate),
                           caps: flags.contains(.maskAlphaShift))
         switch Int(code) {
         case kVK_Delete:
@@ -326,12 +326,41 @@ final class SmartSwitch {
             if !marked { word.append(s) }
             return false
         }
+        // A quote mark right after a letter may be inside a Hebrew acronym (see isAcronym), so it stays in the word.
+        if let l = current, let c = Self.char(s, l), Self.isQuote(c), !word.isEmpty,
+           layouts.contains(where: { Self.twoLetter($0.lang) == "he" }) {
+            if word.contains(where: { $0.quote != nil }) {
+                endWord(String(c))   // a closing quote
+            } else {
+                s.quote = c
+                word.append(s)
+            }
+            return false
+        }
         if let l = current, let c = Self.char(s, l), Self.wordEnders.contains(c) {
             endWord(String(c))
         } else {
             endRun()   // Tab, arrows, digits... end the run without a check
         }
         return false
+    }
+
+    // Letters after a quote mark that don't make the word a Hebrew acronym: the word starts after the quote.
+    func splitAtQuote() {
+        guard let quote = word.firstIndex(where: { $0.quote != nil }),
+              let id = InputSources.currentID(), let layout = layouts.first(where: { $0.id == id }) else { return }
+        // Comma and period keys at the end may be punctuation after the acronym.
+        var end = word.count
+        while end > quote + 1, let c = Self.char(word[end - 1], layout), Self.wordEnders.contains(c) { end -= 1 }
+        if end - quote - 1 < 2 || looksAcronym(word, layout) || looksAcronym(Array(word[..<end]), layout) { return }
+        word.removeFirst(quote + 1)
+        history.removeAll()
+    }
+
+    func looksAcronym(_ keys: [KeyStroke], _ layout: KeyLayout) -> Bool {
+        guard let he = layouts.first(where: { Self.twoLetter($0.lang) == "he" }),
+              let typed = Self.text(keys, layout), let meant = Self.text(keys, he) else { return false }
+        return Self.isAcronymShape(typed, meant)
     }
 
     // The word ended with Space or punctuation (`ender`, already typed): check it once the tap returns.
@@ -346,7 +375,7 @@ final class SmartSwitch {
         word.removeAll()
         // Punctuation ends the run too, also when its key went into the word as a letter ("akuo,").
         let layout = layouts.first { $0.id == w.source }
-        if ender != " " || layout.flatMap({ Self.char(w.keys.last!, $0) }).map({ Self.wordEnders.contains($0) }) == true {
+        if ender != " " || w.keys.last?.quote != nil || layout.flatMap({ Self.char(w.keys.last!, $0) }).map({ Self.wordEnders.contains($0) }) == true {
             history.removeAll()
             return
         }
@@ -356,6 +385,7 @@ final class SmartSwitch {
 
     // The word typed so far and the app it is typed in, or nil when there is none.
     func currentWord() -> (TypedWord, pid_t)? {
+        splitAtQuote()
         guard !word.isEmpty, let source = InputSources.currentID(),
               let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }
         return (TypedWord(keys: word, source: source), pid)
@@ -479,7 +509,7 @@ final class SmartSwitch {
         guard on, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled(),
               let layout = layouts.first(where: { $0.id == w.source }) else { return }
         var keys = w.keys, ender = e
-        if keys.count > 1, let c = Self.char(keys[keys.count - 1], layout), Self.wordEnders.contains(c) {
+        if keys.count > 1, let c = Self.char(keys[keys.count - 1], layout), Self.wordEnders.contains(c), !looksAcronym(keys, layout) {
             keys.removeLast()   // "akuo," with the comma key: keep the comma as it is
             ender = String(c) + ender
         }
@@ -616,6 +646,7 @@ final class SmartSwitch {
 
     // The character a key gives in a layout, or nil.
     static func char(_ s: KeyStroke, _ layout: KeyLayout) -> Character? {
+        if let q = s.quote { return q }   // not always on the same key: British keyboards may have it on 2
         var mods: UInt32 = 0
         if s.shift { mods |= UInt32(shiftKey >> 8) }
         if s.option { mods |= UInt32(optionKey >> 8) }
@@ -711,7 +742,9 @@ final class SmartSwitch {
 
     // typed: the word as it came out; meant: the same keys in another layout.
     static func judge(_ typed: String, _ lang: String, _ meant: String?, _ otherLang: String) -> Verdict {
-        guard let meant = meant, meant.allSatisfy({ $0.isLetter }) else { return .no }
+        guard let meant = meant else { return .no }
+        if twoLetter(otherLang) == "he", isAcronym(typed, lang, meant) { return .clear }
+        guard meant.allSatisfy({ $0.isLetter }) else { return .no }
         let bare = typed.trimmingCharacters(in: CharacterSet(charactersIn: ",.;'\"/[]`"))
         if isWord(otherLang, meant) != true { return .no }
         guard let here = isWord(lang, bare) else { return .no }
@@ -723,6 +756,36 @@ final class SmartSwitch {
         let looksNormal = bare.count >= 3 && LetterStats.has(a) && LetterStats.has(b) &&
             LetterStats.margin(b, meant) >= LetterStats.margin(a, bare)
         return looksNormal ? .no : .clear
+    }
+
+    // The quote mark in Hebrew acronyms: the plain one, or the Hebrew gershayim.
+    static func isQuote(_ c: Character) -> Bool { c == "\"" || c == "\u{05F4}" }
+
+    // What may follow an acronym's last letter: -i, -it, -im, -ot and the like, as in the words for
+    // "female manager" (mankalit) and "reports" (dochot).
+    static let acronymEndings: Set<String> = [
+        "", "\u{05D9}", "\u{05D9}\u{05EA}", "\u{05D9}\u{05DD}", "\u{05D5}\u{05EA}", "\u{05D9}\u{05D9}\u{05DD}", "\u{05D9}\u{05D5}\u{05EA}",
+        "\u{05E0}\u{05D9}\u{05E7}", "\u{05E0}\u{05D9}\u{05E7}\u{05D9}\u{05DD}",
+    ]
+
+    // The shape of a Hebrew acronym: Hebrew letters, a quote mark, one letter and maybe an ending ('mv"k' for Tzahal).
+    // Not when what follows the quote is punctuation here ('Dana",': the comma key is the Hebrew letter tav).
+    static func isAcronymShape(_ typed: String, _ meant: String) -> Bool {
+        let t = Array(typed), m = Array(meant)
+        guard t.count == m.count, let quote = m.firstIndex(where: { isQuote($0) }), quote >= 1, quote <= m.count - 2,
+              isQuote(t[quote]), t[quote + 1].isLetter else { return false }
+        let first: Character = "\u{05D0}", last: Character = "\u{05EA}"
+        for (i, c) in m.enumerated() where i != quote && (c < first || c > last) { return false }
+        return acronymEndings.contains(String(m[(quote + 2)...]))
+    }
+
+    // A Hebrew acronym typed on another keyboard. No dictionary is asked, as few acronyms are in one. Typed on the
+    // Hebrew keyboard it is left alone: with the quote mark in it, it is no word of another language.
+    // Not when the part before the quote is a real word here ('said"I': a missing space).
+    static func isAcronym(_ typed: String, _ lang: String, _ meant: String) -> Bool {
+        guard isAcronymShape(typed, meant), let quote = typed.firstIndex(where: { isQuote($0) }) else { return false }
+        let before = String(typed[..<quote])
+        return before.count < 3 || isWord(lang, before) != true   // 'gu"s' is a lawyer: short ones prove nothing
     }
 
     // Acronyms and chat abbreviations people type in lower case, and "i". Dictionaries don't know most of
@@ -742,14 +805,18 @@ final class SmartSwitch {
     // Longer words go to the dictionary.
     static let shortWords: [String: Set<String>] = [
         "en": words("a i ad ah am an as at be by do eh ex go ha he hi hm if in is it me mr ms my no of oh ok on or ox pi so to uh um up us we ya ye yo"),
-        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1} \u{05D4}\u{05D9} \u{05D9}\u{05D5}"),
+        "he": words("\u{05E9}\u{05DC} \u{05D0}\u{05EA} \u{05D6}\u{05D4} \u{05D6}\u{05D5} \u{05DC}\u{05D0} \u{05DB}\u{05DF} \u{05DE}\u{05D4} \u{05DE}\u{05D9} \u{05E2}\u{05DC} \u{05D0}\u{05DD} \u{05D2}\u{05DD} \u{05E8}\u{05E7} \u{05E2}\u{05DD} \u{05D9}\u{05E9} \u{05D0}\u{05D6} \u{05D3}\u{05D9} \u{05D4}\u{05DD} \u{05D4}\u{05DF} \u{05DC}\u{05D9} \u{05DC}\u{05D5} \u{05DC}\u{05DA} \u{05DC}\u{05D4} \u{05D1}\u{05D5} \u{05D1}\u{05D4} \u{05D1}\u{05D9} \u{05E4}\u{05D4} \u{05E9}\u{05DD} \u{05DB}\u{05DC} \u{05D0}\u{05DA} \u{05DB}\u{05D9} \u{05E0}\u{05D0} \u{05D0}\u{05DC} \u{05D0}\u{05E3} \u{05E2}\u{05D3} \u{05D0}\u{05D9} \u{05D0}\u{05D5} \u{05D1}\u{05DF} \u{05D1}\u{05EA} \u{05D0}\u{05D1} \u{05D0}\u{05D7} \u{05D9}\u{05D3} \u{05E4}\u{05D9} \u{05D7}\u{05D9} \u{05E7}\u{05D5} \u{05E6}\u{05D5} \u{05D2}\u{05DF} \u{05D3}\u{05D2} \u{05D7}\u{05D2} \u{05E2}\u{05E5} \u{05D2}\u{05D1} \u{05D7}\u{05DD} \u{05E7}\u{05E8} \u{05E8}\u{05E2} \u{05E2}\u{05D6} \u{05D0}\u{05E9} \u{05D9}\u{05DD} \u{05D7}\u{05DF} \u{05D2}\u{05DC} \u{05E8}\u{05D1} \u{05D4}\u{05E8} \u{05DB}\u{05E3} \u{05D3}\u{05E3} \u{05E1}\u{05DC} \u{05D2}\u{05E8} \u{05DE}\u{05E1} \u{05EA}\u{05DF} \u{05E7}\u{05D7} \u{05E9}\u{05D1} \u{05E8}\u{05D3} \u{05E6}\u{05D0} \u{05D1}\u{05D0} \u{05D6}\u{05D6} \u{05E0}\u{05E2} \u{05DB}\u{05DA} \u{05D0}\u{05D4} \u{05D3}\u{05DD} \u{05E9}\u{05DF} \u{05DC}\u{05D1} \u{05E2}\u{05D8} \u{05E6}\u{05D1} \u{05EA}\u{05D4} \u{05E1}\u{05D1} \u{05D4}\u{05D9} \u{05D9}\u{05D5} \u{05E9}\u{05D9} \u{05E6}\u{05D3} \u{05D7}\u{05D3} \u{05E6}\u{05E8} \u{05D4}\u{05D3} \u{05E4}\u{05E8} \u{05D0}\u{05D3} \u{05E9}\u{05D3} \u{05E0}\u{05D8} \u{05D5}\u{05D9} \u{05E4}\u{05DF}"),
     ]
+
+    // Names that no dictionary has and that would be changed. With their capital: "jo" may be the Hebrew word for hot.
+    // (The last one is Adel, in Hebrew.)
+    static let names: Set<String> = words("Di Jo Vi \u{05D0}\u{05D3}\u{05DC}")
 
     // True or false, or nil when there is neither a macOS dictionary nor letter statistics.
     static func isWord(_ lang: String, _ w: String) -> Bool? {
         if w.isEmpty || !w.allSatisfy({ $0.isLetter }) { return false }
         let lower = w.lowercased()
-        if abbreviations.contains(lower) || myWords.contains(lower) { return true }
+        if abbreviations.contains(lower) || myWords.contains(lower) || names.contains(w) { return true }
         let two = twoLetter(lang)
         if let short = shortWords[two], w.count <= 2 { return short.contains(lower) }
         // A word in capitals ("AKUO", typed with Caps Lock on) is checked in lower case, as spell checkers may accept
@@ -829,6 +896,30 @@ final class SmartSwitch {
             check(!isWrongLanguage(w, en.lang, typedOn(w, en, he), he.lang), "'\(w)' is left alone")
         }
         check(isWrongLanguage("vh", en.lang, typedOn("vh", en, he), he.lang), "'vh' is caught as the Hebrew greeting hei")
+        for w in ["ah", "ms", "js", "mr", "vs", "pr", "ts", "as", "by", "uh", "pi", "tsk"] {
+            check(!isWrongLanguage(typedOn(w, en, he) ?? "", he.lang, w, en.lang), "the Hebrew word or name on the keys '\(w)' is left alone")
+        }
+        for w in ["Di", "Jo", "Vi"] {
+            check(!isWrongLanguage(w, en.lang, typedOn(w.lowercased(), en, he), he.lang), "the name '\(w)' is left alone")
+        }
+        check(isWrongLanguage("jo", en.lang, typedOn("jo", en, he), he.lang), "'jo' is caught as the Hebrew word for hot")
+        check(fixStart(["as", "hello"].map { typedOn($0, en, he) ?? "" }, he.lang, ["as", "hello"], en.lang) == 0,
+              "'as hello' typed on the Hebrew keyboard: 'as' is changed with hello")
+        // Hebrew acronyms, given as typed on the English keyboard.
+        func acronym(_ w: String) -> String? {
+            guard var k = keys(w, en) else { return nil }
+            for (i, c) in w.enumerated() where isQuote(c) { k[i].quote = c }
+            return self.text(k, he)
+        }
+        let tzahal = "\u{05E6}\u{05D4}\"\u{05DC}"
+        check(acronym("mv\"k") == tzahal, "keys m-v-quote-k on the Hebrew layout give the acronym Tzahal")
+        for w in ["mv\"k", "s\"r", "g\"h", "trv\"c", ",b\"l", "MV\"K", "nbf\"kh,", "su\"ju,", "hu\"rho", "mv\"kh"] {
+            check(isWrongLanguage(w, en.lang, acronym(w.lowercased()), he.lang), "'\(w)' is caught as a Hebrew acronym")
+        }
+        for w in ["said\"i", "hello\"", "hello\",", "dana\",", "dana\".", "mv\"kkk"] {
+            check(!isWrongLanguage(w, en.lang, acronym(w), he.lang), "'\(w)' is not taken for a Hebrew acronym")
+        }
+        check(!isWrongLanguage(tzahal, he.lang, "mv\"k", en.lang), "an acronym typed on the Hebrew keyboard is left alone")
         // A Hebrew prefix glued to an English word, all typed on the Hebrew keyboard: only the English part changes.
         // Given the keys as on the English keyboard.
         func glued(_ k: String) -> String? {

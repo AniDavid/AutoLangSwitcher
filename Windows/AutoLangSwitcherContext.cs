@@ -447,13 +447,53 @@ partial class AutoLangSwitcherContext : ApplicationContext
     // Edit the credit lines here (the Mac version has the same text in AutoLangSwitcher.swift).
     void ShowAbout()
     {
-        MessageBox.Show(
-            Title + " " + typeof(AutoLangSwitcherContext).Assembly.GetName().Version.ToString(3) + "\n\n" +
-            "Remembers the keyboard language you use in each program and switches back to it when you return.\n\n" +
-            "Created by AniDavid\n" +
-            "Built with the help of Claude (Anthropic)",
-            "About " + Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (aboutForm != null) { aboutForm.Activate(); return; }
+        using (aboutForm = new Form())
+        {
+            aboutForm.Text = "About " + Title;
+            aboutForm.Icon = tray.Icon;
+            aboutForm.StartPosition = FormStartPosition.CenterScreen;
+            aboutForm.FormBorderStyle = FormBorderStyle.FixedDialog;
+            aboutForm.MaximizeBox = aboutForm.MinimizeBox = false;
+            aboutForm.AutoSize = true;
+            aboutForm.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            aboutForm.TopMost = true;   // it opens from the tray, behind whatever program is in front
+
+            FlowLayoutPanel panel = new FlowLayoutPanel();
+            panel.FlowDirection = FlowDirection.TopDown;
+            panel.WrapContents = false;
+            panel.AutoSize = true;
+            panel.Padding = new Padding(12);
+
+            Label text = new Label();
+            text.AutoSize = true;
+            text.MaximumSize = new Size(420, 0);
+            text.Text = Title + " " + typeof(AutoLangSwitcherContext).Assembly.GetName().Version.ToString(3) + "\n\n" +
+                "Remembers the keyboard language you use in each program and switches back to it when you return.\n\n" +
+                "Created by AniDavid\n" +
+                "Built with the help of Claude (Anthropic)";
+
+            LinkLabel link = new LinkLabel();
+            link.AutoSize = true;
+            link.Margin = new Padding(3, 12, 3, 0);
+            link.Text = "Download page: " + DownloadPage.Replace("https://", "").TrimEnd('/');
+            link.LinkArea = new LinkArea(15, link.Text.Length - 15);   // after "Download page: "
+            link.LinkClicked += delegate { OpenPage(DownloadPage); };
+
+            Button ok = new Button();
+            ok.Text = "OK";
+            ok.DialogResult = DialogResult.OK;
+            ok.Margin = new Padding(3, 16, 3, 3);
+            aboutForm.AcceptButton = aboutForm.CancelButton = ok;
+
+            panel.Controls.AddRange(new Control[] { text, link, ok });
+            aboutForm.Controls.Add(panel);
+            aboutForm.ActiveControl = ok;
+            aboutForm.ShowDialog();
+        }
+        aboutForm = null;
     }
+    Form aboutForm;   // while it is open
 
     void RestartAsAdmin()
     {
