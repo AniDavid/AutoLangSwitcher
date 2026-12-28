@@ -579,7 +579,7 @@ partial class AutoLangSwitcherContext
         logTab.Controls[1].Controls.Add(legend);   // the legend sits next to the buttons
 
         // ---- Help and What's new
-        TabPage helpTab = MakeTab("Help", MakePage(WithHelpImages(HelpHtml.Replace("{FIXKEY}", WebUtility.HtmlEncode(FixKeyName)))), null);
+        TabPage helpTab = MakeTab("Help", MakeHelp(), null);
         TabPage newTab = MakeTab("What's new", MakePage(WhatsNewHtml), null);
 
         TabPage wordsTab = MakeTab("Words", wordLists, null);

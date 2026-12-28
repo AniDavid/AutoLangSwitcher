@@ -4,9 +4,9 @@ name: macOS build
 
 on:
   push:
-    paths: ["macOS/**", "docs/help-mac.html", ".github/workflows/macos-build.yml"]
+    paths: ["macOS/**", "docs/help-mac.html", "docs/lang/**", ".github/workflows/macos-build.yml"]
   pull_request:
-    paths: ["macOS/**", "docs/help-mac.html"]
+    paths: ["macOS/**", "docs/help-mac.html", "docs/lang/**"]
 
 jobs:
   build:
@@ -28,7 +28,8 @@ jobs:
         run: |
           mkdir -p Test.app/Contents/MacOS Test.app/Contents/Resources
           cp AutoLangSwitcher Test.app/Contents/MacOS/
-          cp Help/*.png Test.app/Contents/Resources/
+          cp Help/*.png ../docs/lang/*.json Test.app/Contents/Resources/
+          Test.app/Contents/MacOS/AutoLangSwitcher --selftest   # again, now with the translations of the Help tab
           Test.app/Contents/MacOS/AutoLangSwitcher --screenshots shots
           Test.app/Contents/MacOS/AutoLangSwitcher --help-page shots/help-mac.html
           ls -l shots

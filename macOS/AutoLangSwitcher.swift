@@ -195,6 +195,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     var newVersion: (version: String, url: URL)?   // a newer release, once found (Updates.swift)
     var updateItem: NSMenuItem?
+    lazy var helpLangs = Self.helpLanguages()      // the choice on the Help tab (HelpLanguage.swift)
+    weak var helpText: NSTextView?
     let appKeysMenu = NSMenu()                     // filled each time it opens
 
     lazy var smart = SmartSwitch(app: self)
@@ -1137,11 +1139,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         fillLog()
     }
 
-    // MARK: Help tab
-
-    func helpTab() -> NSView {
-        richTab(Self.helpPage(fixKey: SmartSwitch.fixKeys[smart.fixKey].name))
-    }
+    // MARK: Help tab (helpTab is in HelpLanguage.swift)
 
     func whatsNewTab() -> NSView {
         richTab(Self.richPage(Self.whatsNewHTML))
@@ -1158,8 +1156,15 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
 
     // The Help page as rich text. {IMG:name} becomes the picture help-name.png from the app's Resources
     // (made with --screenshots, copied in by build.sh), or nothing if it isn't there.
-    static func helpPage(fixKey: String) -> NSAttributedString? {
-        var html = helpHTML.replacingOccurrences(of: "{FIXKEY}", with: fixKey)
+    static func helpPage(fixKey: String, lang: String = "en") -> NSAttributedString? {
+        var html = helpHTML
+        if let texts = helpTexts(lang) {
+            // The translations have the first fix key's name.
+            let first = SmartSwitch.fixKeys[0].name
+            html = translateHelp(html.replacingOccurrences(of: "{FIXKEY}", with: first), texts, rtl: NSLocale.characterDirection(forLanguage: lang) == .rightToLeft).html
+                .replacingOccurrences(of: "<kbd>\(first)</kbd>", with: "<kbd>\(fixKey)</kbd>")
+        }
+        html = html.replacingOccurrences(of: "{FIXKEY}", with: fixKey)
         for name in shotNames {
             let img = Bundle.main.url(forResource: "help-\(name)", withExtension: "png") != nil
                 ? "<p><img src='help-\(name).png'></p>" : ""
@@ -1201,6 +1206,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         smart.offApps = Set(SmartSwitch.defaultOffApps.map { $0.lowercased() })
         smart.on = true   // so the General tab shows its options enabled
         SmartSwitch.myWords = ["yeet", "\u{05E1}\u{05D1}\u{05D1}\u{05D4}", "\u{043D}\u{043E}\u{0440}\u{043C}"]   // English, Hebrew, Russian
+        helpLangs = ["en", "he", "ar", "fr"]   // whatever is installed here
         buildSettingsWindow()
         guard let window = settingsWindow, let tabs = settingsTabs, let view = window.contentView else { exit(1) }
         window.appearance = NSAppearance(named: .aqua)   // light, to match the Help page
@@ -1221,8 +1227,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         help.enumerateAttribute(.attachment, in: NSRange(location: 0, length: help.length)) { v, _, _ in if v != nil { pictures += 1 } }
         print("Help page: \(help.length) characters, \(pictures) picture(s)")
         // The Help and What's new tabs themselves, to check how the pages look (not used in the page).
-        for (tab, file) in [("App keys", "check-appkeys.png"), ("Help", "check-help.png"), ("What's new", "check-whatsnew.png")] {
+        for (tab, file) in [("App keys", "check-appkeys.png"), ("Help", "check-help.png"), ("Help", "check-help-ar.png"), ("Help", "check-help-fr.png"), ("What's new", "check-whatsnew.png")] {
             tabs.selectTabViewItem(withIdentifier: tab)
+            if tab == "Help" { fillHelp(in: file == "check-help.png" ? "he" : String(file.dropFirst(11).prefix(2))) }
             view.layoutSubtreeIfNeeded()
             if tab == "App keys", let keys = appKeysView {   // as if "ca" was typed for F2
                 appKeys.keys = ["F1": "com.apple.Safari", "F5": "com.apple.mail"]
@@ -1521,7 +1528,7 @@ extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
         if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()
-                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest()) }
+                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest() + AppDelegate.helpSelfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--help-page" {
             do { try AppDelegate.saveHelpPage(to: args[2]) } catch {
