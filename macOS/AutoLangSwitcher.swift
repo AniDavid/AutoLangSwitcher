@@ -1229,7 +1229,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         // The Help and What's new tabs themselves, to check how the pages look (not used in the page).
         for (tab, file) in [("App keys", "check-appkeys.png"), ("Help", "check-help.png"), ("Help", "check-help-ar.png"), ("Help", "check-help-fr.png"), ("What's new", "check-whatsnew.png")] {
             tabs.selectTabViewItem(withIdentifier: tab)
-            if tab == "Help" { showHelp(in: file == "check-help.png" ? "he" : String(file.dropFirst(11).prefix(2))) }
+            if tab == "Help" { fillHelp(in: file == "check-help.png" ? "he" : String(file.dropFirst(11).prefix(2))) }
             view.layoutSubtreeIfNeeded()
             if tab == "App keys", let keys = appKeysView {   // as if "ca" was typed for F2
                 appKeys.keys = ["F1": "com.apple.Safari", "F5": "com.apple.mail"]

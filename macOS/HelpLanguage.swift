@@ -69,7 +69,7 @@ extension AppDelegate {
         text.textContainerInset = NSSize(width: 8, height: 8)
         helpText = text
         let lang = Self.pickHelpLanguage(UserDefaults.standard.string(forKey: Self.helpLanguageKey), helpLangs)
-        showHelp(in: lang)
+        fillHelp(in: lang)
         let content = page(scroll, [])
         if helpLangs.count == 1 { return content }
 
@@ -96,10 +96,10 @@ extension AppDelegate {
     @objc func chooseHelpLanguage(_ sender: NSSegmentedControl) {
         let lang = helpLangs[sender.selectedSegment]
         UserDefaults.standard.set(lang, forKey: Self.helpLanguageKey)
-        showHelp(in: lang)
+        fillHelp(in: lang)
     }
 
-    func showHelp(in lang: String) {
+    func fillHelp(in lang: String) {
         guard let text = helpText, let content = Self.helpPage(fixKey: SmartSwitch.fixKeys[smart.fixKey].name, lang: lang) else { return }
         text.textStorage?.setAttributedString(content)
         text.scroll(.zero)
