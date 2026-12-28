@@ -1,7 +1,15 @@
 #!/bin/bash
 # Builds AutoLangSwitcher.app, installs it in ~/Applications and starts it.
+# With --dmg: builds it for Apple Silicon and Intel and packs it in build/AutoLangSwitcher-<version>.dmg instead.
+# Nothing is installed or started then. The releases' DMG is made this way (.github/workflows/mac-dmg.yml).
 set -e
 cd "$(dirname "$0")"
+
+case "$1" in
+    "")    DMG= ;;
+    --dmg) DMG=1 ;;
+    *)     echo "Usage: ./build.sh [--dmg]"; exit 1 ;;
+esac
 
 if ! command -v swiftc >/dev/null 2>&1; then
     echo "The Swift compiler is missing. Install Apple's Command Line Tools with:"
@@ -11,12 +19,24 @@ if ! command -v swiftc >/dev/null 2>&1; then
 fi
 
 APP="AutoLangSwitcher.app"
+if [ -n "$DMG" ]; then
+    rm -rf build
+    APP="build/dmg/$APP"
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 
 echo "Compiling..."
-swiftc -O -parse-as-library -o "$APP/Contents/MacOS/AutoLangSwitcher" *.swift \
-    -framework Cocoa -framework Carbon
+if [ -n "$DMG" ]; then
+    for arch in arm64 x86_64; do
+        swiftc -O -parse-as-library -target "$arch-apple-macos11.0" -o "build/$arch" *.swift \
+            -framework Cocoa -framework Carbon
+    done
+    lipo -create build/arm64 build/x86_64 -output "$APP/Contents/MacOS/AutoLangSwitcher"
+else
+    swiftc -O -parse-as-library -o "$APP/Contents/MacOS/AutoLangSwitcher" *.swift \
+        -framework Cocoa -framework Carbon
+fi
 
 # Pictures for the Help tab (made with --screenshots by the macOS build on GitHub).
 mkdir -p "$APP/Contents/Resources"
@@ -53,6 +73,20 @@ EOF
 
 # Ad-hoc signature so macOS will run it on Apple Silicon
 codesign --force --sign - "$APP"
+
+if [ -n "$DMG" ]; then
+    VERSION=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
+    ln -s /Applications build/dmg/Applications
+    # hdiutil sometimes fails with "Resource busy" on GitHub's Macs; trying again helps.
+    for try in 1 2 3; do
+        hdiutil create -quiet -ov -volname AutoLangSwitcher -srcfolder build/dmg -format UDZO \
+            "build/AutoLangSwitcher-$VERSION.dmg" && break
+        [ "$try" = 3 ] && exit 1
+        sleep 5
+    done
+    echo "Made macOS/build/AutoLangSwitcher-$VERSION.dmg"
+    exit 0
+fi
 
 # Install into ~/Applications (stop a running copy first).
 # The app used to be called KeyboardMemory; stop and remove that too so the two don't fight.

@@ -38,6 +38,13 @@ jobs:
           name: help-screenshots
           path: macOS/shots/*
           if-no-files-found: error
+      - name: The DMG can be made (mac-dmg.yml adds it to a release)
+        run: macOS/build.sh --dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: macOS/build/*.dmg
+          if-no-files-found: error
       - name: The site's Mac Help page is up to date
         run: |
           cmp macOS/shots/help-mac.html docs/help-mac.html ||
