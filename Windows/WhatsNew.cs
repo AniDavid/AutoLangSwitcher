@@ -14,15 +14,25 @@ ul { margin: 6px 0; padding-left: 22px; }
 li { margin: 3px 0; }
 </style></head><body>
 
-<h1>What's new in 1.7.0</h1>
+<h1>What's new in 1.8.0</h1>
 <div class='latest'><ul>
+<li><b>Hebrew acronyms</b> are recognized by Smart Keyboard Auto Switch: <b>mv&quot;k</b> typed on the English keyboard becomes
+<b>&#x5E6;&#x5D4;&quot;&#x5DC;</b>, and acronyms typed on the Hebrew keyboard are left alone. Endings work too, as in &#x5DE;&#x5E0;&#x5DB;&quot;&#x5DC;&#x5D9;&#x5EA; and &#x5D3;&#x5D5;&quot;&#x5D7;&#x5D5;&#x5EA;.</li>
+<li>More short Hebrew words and names, such as &#x5E9;&#x5D9;, are left alone.</li>
+<li><b>Updates:</b> if winget can't install a new version, the download page opens.</li>
+<li><b>About</b> has a link to the download page.</li>
+<li>Starting AutoLangSwitcher when it is already running shows a message that now closes by itself after 10 seconds.</li>
+</ul></div>
+
+<h1 style='margin-top:26px'>Version history</h1>
+
+<h2>1.7.0 <span class='date'>December 27, 2026</span></h2>
+<ul>
 <li><b>Niqqud chart:</b> hold <b>Alt</b> (left or right) for half a second on the Hebrew keyboard to see every niqqud mark and its key.
 Press the key, or click the mark. Turn it off on the <b>General</b> tab.</li>
 <li><b>Arabic and French charts:</b> the same with the left <b>Alt</b>, for the Arabic vowel marks and for French characters the keyboard
 has no key for, such as &#201; and &#339;. These two are new: please tell us if something is wrong.</li>
-</ul></div>
-
-<h1 style='margin-top:26px'>Version history</h1>
+</ul>
 
 <h2>1.6.3 <span class='date'>December 25, 2026</span></h2>
 <ul>

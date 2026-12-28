@@ -12,15 +12,23 @@ extension AppDelegate {
         li { margin: 2px 0; }
         </style></head><body>
 
-        <h1>What's new in 1.7.0</h1>
+        <h1>What's new in 1.8.0</h1>
+        <ul>
+        <li><b>Hebrew acronyms</b> are recognized by Smart Keyboard Auto Switch: <b>mv&quot;k</b> typed on the English keyboard becomes
+        <b>צה&quot;ל</b>, and acronyms typed on the Hebrew keyboard are left alone. Endings work too, as in מנכ&quot;לית and דו&quot;חות.</li>
+        <li>More short Hebrew words and names, such as שי, are left alone.</li>
+        <li><b>About</b> has a link to the download page.</li>
+        </ul>
+
+        <h1>Version history</h1>
+
+        <h2>1.7.0 <span class='date'>December 27, 2026</span></h2>
         <ul>
         <li><b>Niqqud chart:</b> hold <b>Option</b> for half a second on the Hebrew keyboard to see every niqqud mark and its key.
         Press the key, or click the mark (a click needs the Accessibility permission). Turn it off on the <b>General</b> tab.</li>
         <li><b>Arabic and French charts:</b> the same for the Arabic vowel marks and for French characters that aren't printed on the keys, such
         as É and œ. These two are new: please tell us if something is wrong.</li>
         </ul>
-
-        <h1>Version history</h1>
 
         <h2>1.6.3 <span class='date'>December 25, 2026</span></h2>
         <ul>
