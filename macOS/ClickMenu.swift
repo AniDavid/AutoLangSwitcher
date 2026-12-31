@@ -76,6 +76,35 @@ extension SmartSwitch {
         if !known { lastFix = nil }
     }
 
+    func neverChange(_ words: String) {
+        setKeepWords(keepWordsText + "\n" + words)
+        if app.settingsWindow != nil { app.refreshSelectedTab() }
+    }
+
+    func rememberFix(_ fix: LastFix) {
+        recentFixes.insert(fix, at: 0)
+        if recentFixes.count > 50 { recentFixes.removeLast() }
+    }
+
+    // What a fixed text, or one word of it, was before; nil if it isn't one. Spaces around it stay.
+    static func unfixed(_ fixes: [LastFix], _ selected: String) -> (text: String, learn: Bool)? {
+        let text = selected.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let place = selected.range(of: text, options: .literal) else { return nil }
+        for fix in fixes {
+            var back = fix.text.trimmingCharacters(in: .whitespaces) == text ? fix.back.trimmingCharacters(in: .whitespaces) : nil
+            let now = fix.text.split(separator: " ").map(String.init), before = fix.back.split(separator: " ").map(String.init)
+            if back == nil, now.count == before.count {
+                for (n, b) in zip(now, before) {
+                    let ender = String(n.dropFirst(withoutEnders(n).count))
+                    if n == text { back = b } else if withoutEnders(n) == text, b.hasSuffix(ender) { back = String(b.dropLast(ender.count)) }
+                    if back != nil { break }
+                }
+            }
+            if let b = back { return (selected.replacingCharacters(in: place, with: b), fix.learn) }
+        }
+        return nil
+    }
+
     // An accent key that waits for the next letter: the two make one character on the screen.
     static func isDead(_ s: KeyStroke, _ layout: KeyLayout) -> Bool {
         let mods = UInt32((s.shift ? shiftKey : 0) | (s.option ? optionKey : 0) | (s.caps ? alphaLock : 0)) >> 8
@@ -99,10 +128,7 @@ extension SmartSwitch {
         // After typing on, the input source in use now is the right one.
         if fix.after.isEmpty { InputSources.select(fix.backSource) }
         Self.retype(erase: fix.text.count + fix.after.count, text: fix.back + fix.after)
-        if fix.learn {
-            setKeepWords(keepWordsText + "\n" + fix.back)
-            if app.settingsWindow != nil { app.refreshSelectedTab() }
-        }
+        if fix.learn { neverChange(fix.back) }
         app.log("smart switch \(app.currentApp ?? "?"): fix undone from the menu" + (fix.learn ? ", those words are on the never-change list now" : ""))
     }
 }
@@ -221,10 +247,13 @@ final class ClickMenu: NSObject {
         let menu = NSMenu()
         menu.autoenablesItems = false
         actions = []
-        let undo = smart.lastFix.flatMap { $0.pid == pid ? $0 : nil }
-        add(menu, undo.map { "Undo Fix: put “\(Self.shorten($0.back))” back" } ?? "Undo Fix", enabled: undo != nil) { smart.undoLastFix() }
         // Reading the selection means Command-C: not where smart switch is off, as on Windows.
         let off = smart.isOffHere()
+        if let fix = smart.lastFix, fix.pid == pid {
+            add(menu, "Undo Fix: put “\(Self.shorten(fix.back))” back", enabled: true) { smart.undoLastFix() }
+        } else {
+            add(menu, "Undo Fix of the Selected Word", enabled: !off && !smart.recentFixes.isEmpty) { [weak self] in self?.undoSelected(pid) }
+        }
         add(menu, "Fix Selected Text", enabled: !off) {
             if smart.tap == nil { smart.refreshLayouts() }
             smart.fixSelection(pid: pid, key: nil)
@@ -286,6 +315,24 @@ final class ClickMenu: NSObject {
 
     // MARK: What the items do
 
+    // It isn't known where the last fix is (a click, another app...): the user has selected the word to put back.
+    func undoSelected(_ pid: pid_t) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
+        let smart = app.smart
+        smart.copySelection { [weak self] text, saved, restore in
+            guard let back = SmartSwitch.unfixed(smart.recentFixes, text ?? ""),
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                restore()
+                self?.note("Select a fixed word first")
+                return
+            }
+            smart.pasteOver(back.text, saved)
+            if back.learn { smart.neverChange(back.text) }
+            smart.app.log("smart switch \(smart.app.currentApp ?? "?"): fix of the selected text undone from the menu" +
+                          (back.learn ? ", those words are on the never-change list now" : ""))
+        }
+    }
+
     func addSelectedWord(_ pid: pid_t) {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
         app.smart.copySelection { [weak self] text, _, restore in
@@ -345,6 +392,13 @@ final class ClickMenu: NSObject {
         var fresh = LastFix(pid: 0, back: "a", text: "b", backSource: "", learn: true)
         steps = [!fix.typed("\r"), !fix.typed(nil), !fresh.erased()]
         check(!steps.contains(false), "undo: not after Return, an arrow, or erasing into the fixed word")
+        let fixes = [LastFix(pid: 0, back: "vhh akuo, ", text: "HI SHALOM, ", backSource: "", learn: true),
+                     LastFix(pid: 0, back: "ch, ", text: "BYT ", backSource: "", learn: false)]
+        func undone(_ s: String) -> String? { SmartSwitch.unfixed(fixes, s)?.text }
+        check(undone("SHALOM") == "akuo" && undone("HI ") == "vhh " && undone("HI SHALOM,") == "vhh akuo,",
+              "undo: a selected word that was fixed becomes what was typed")
+        check(undone("BYT") == "ch," && undone("other") == nil && undone(" ") == nil,
+              "undo: a comma key that was a letter comes back, and other words are left alone")
         let us = SmartSwitch.keyboardLayouts(all: true).first { $0.id == "com.apple.keylayout.US" }
         if let us = us {   // Option-E is the accent of é
             let e = KeyStroke(code: UInt16(kVK_ANSI_E), shift: false, option: true, caps: false)

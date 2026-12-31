@@ -83,7 +83,9 @@ partial class AutoLangSwitcherContext
     string fixText, fixBack;
     IntPtr fixHwnd, fixLayout, fixBackLayout;
     int fixErase, fixUntil;
-    LastFix lastFix;   // the last fix made, for Undo in the Ctrl + right-click menu (ClickMenu.cs)
+    // For Undo in the Ctrl + right-click menu (ClickMenu.cs): the last fix while it is known where it is, and the latest ones.
+    LastFix lastFix;
+    readonly List<LastFix> recentFixes = new List<LastFix>();   // newest first; never saved
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     TypedWord lastWord;
     string lastEnder;
@@ -769,7 +771,13 @@ partial class AutoLangSwitcherContext
         history.Clear();   // the screen now differs from what was typed
         word.Clear();
         hasLastWord = false;
-        lastFix = fixIsUndo || thenKey != 0 ? null : new LastFix(fixHwnd, fixBack, text, fixBackLayout, !fixForced);
+        lastFix = null;
+        if (!fixIsUndo)
+        {
+            LastFix made = new LastFix(fixHwnd, fixBack, text, fixBackLayout, !fixForced);
+            RememberFix(made);
+            if (thenKey == 0) lastFix = made;
+        }
         if (fixIsUndo && fixForced)
         {
             Log("smart switch " + curExe + ": fix undone");

@@ -140,14 +140,19 @@ partial class AutoLangSwitcherContext
     ContextMenuStrip MakeClickMenu(IntPtr hwnd)
     {
         ContextMenuStrip menu = new ContextMenuStrip();
-        LastFix undo = lastFix != null && lastFix.Hwnd == hwnd ? lastFix : null;
-        ToolStripMenuItem undoItem = new ToolStripMenuItem(undo == null ? "Undo fix" : "Undo fix: put \"" + Shorten(undo.Back).Replace("&", "&&") + "\" back", null,
-            delegate { WhenInFront(hwnd, delegate { UndoFromMenu(undo); }); });
-        undoItem.Enabled = undo != null;
-        menu.Items.Add(undoItem);
-
         // Reading the selection means Ctrl+C, which stops the running command in a terminal: not where smart switch is off.
         bool off = IsOffIn(hwnd);
+        LastFix undo = lastFix != null && lastFix.Hwnd == hwnd ? lastFix : null;
+        ToolStripMenuItem undoItem;
+        if (undo != null)
+            undoItem = new ToolStripMenuItem("Undo fix: put \"" + Shorten(undo.Back).Replace("&", "&&") + "\" back", null,
+                delegate { WhenInFront(hwnd, delegate { UndoFromMenu(undo); }); });
+        else
+            undoItem = new ToolStripMenuItem("Undo fix of the selected word", null,
+                delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { UndoSelected(hwnd, safe); }); }); });
+        undoItem.Enabled = undo != null || (recentFixes.Count > 0 && !off);
+        menu.Items.Add(undoItem);
+
         ToolStripMenuItem fixItem = new ToolStripMenuItem("Fix selected text", null,
             delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { FixSelection(hwnd, safe, false); }); }); });
         ToolStripMenuItem addItem = new ToolStripMenuItem("Add selected word to My words", null,
@@ -266,13 +271,66 @@ partial class AutoLangSwitcherContext
         // After typing on, the language in use now is the right one.
         if (fix.After == "") Win32.RequestLayout(fix.Hwnd, fix.BackLayout, out error);
         Win32.Retype(fix.Text.Length + fix.After.Length, fix.Back + fix.After);
-        if (fix.Learn)
-        {
-            keepWords.UnionWith(KeepWordsOf(fix.Back));
-            SaveKeepWords();
-            if (refreshSettings != null) refreshSettings();
-        }
+        if (fix.Learn) NeverChange(fix.Back);
         Log("smart switch " + curExe + ": fix undone from the menu" + (fix.Learn ? ", those words are on the never-change list now" : ""));
+    }
+
+    void NeverChange(string words)
+    {
+        keepWords.UnionWith(KeepWordsOf(words));
+        SaveKeepWords();
+        if (refreshSettings != null) refreshSettings();
+    }
+
+    void RememberFix(LastFix fix)
+    {
+        recentFixes.Insert(0, fix);
+        if (recentFixes.Count > 50) recentFixes.RemoveAt(50);
+    }
+
+    // It isn't known where the last fix is (a click, another window...): the user has selected the word to put back.
+    void UndoSelected(IntPtr hwnd, bool safe)
+    {
+        if (!safe || Win32.GetForegroundWindow() != hwnd) return;
+        CopySelection(delegate(string text, DataObject saved, Action restore)
+        {
+            bool learn;
+            string back = Unfixed(recentFixes, text ?? "", out learn);
+            if (back == null || Win32.GetForegroundWindow() != hwnd)
+            {
+                restore();
+                if (back == null) Note("Select a word that was fixed (double-click it), then choose Undo fix.");
+                return;
+            }
+            if (!PasteOver(back, saved)) return;
+            if (learn) NeverChange(back);
+            Log("smart switch " + curExe + ": fix of the selected text undone from the menu" + (learn ? ", those words are on the never-change list now" : ""));
+        });
+    }
+
+    // What a fixed text, or one word of it, was before; null if it isn't one. Spaces around it stay (Word selects the one after).
+    static string Unfixed(List<LastFix> fixes, string selected, out bool learn)
+    {
+        learn = false;
+        string text = selected.Trim();
+        if (text == "") return null;
+        foreach (LastFix fix in fixes)
+        {
+            string back = fix.Text.Trim() == text ? fix.Back.Trim() : null;
+            string[] now = fix.Text.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] before = fix.Back.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; back == null && i < now.Length && now.Length == before.Length; i++)
+            {
+                string bare = now[i].TrimEnd(WordEnders.ToCharArray()), ender = now[i].Substring(bare.Length);
+                if (now[i] == text) back = before[i];
+                else if (bare == text && before[i].EndsWith(ender)) back = before[i].Substring(0, before[i].Length - ender.Length);
+            }
+            if (back == null) continue;
+            learn = fix.Learn;
+            int start = selected.IndexOf(text);
+            return selected.Substring(0, start) + back + selected.Substring(start + text.Length);
+        }
+        return null;
     }
 
     // The language picked is the user's choice: Poll remembers it like any other switch.
@@ -341,6 +399,12 @@ partial class AutoLangSwitcherContext
         check(known && fix.After == "a ", "undo: what was typed after the fix is kept, Backspace too");
         check(!fix.Typed('\r') && !fix.Typed('\0') && !new LastFix(IntPtr.Zero, "a", "b", IntPtr.Zero, true).Typed('\b'),
             "undo: not after Enter, an arrow, or erasing into the fixed word");
+        bool learn;
+        List<LastFix> fixes = new List<LastFix> { new LastFix(IntPtr.Zero, "vhh akuo, ", "HI SHALOM, ", IntPtr.Zero, true), new LastFix(IntPtr.Zero, "ch, ", "BYT ", IntPtr.Zero, false) };
+        check(Unfixed(fixes, "SHALOM", out learn) == "akuo" && learn && Unfixed(fixes, "HI ", out learn) == "vhh " &&
+            Unfixed(fixes, "HI SHALOM,", out learn) == "vhh akuo,", "undo: a selected word that was fixed becomes what was typed");
+        check(Unfixed(fixes, "BYT", out learn) == "ch," && !learn && Unfixed(fixes, "other", out learn) == null && Unfixed(fixes, " ", out learn) == null,
+            "undo: a comma key that was a letter comes back, and other words are left alone");
         HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "kept", "removed", "added" };
         string[] shown = { "kept", "removed" };
         check(string.Join(" ", AddedSince(set, shown).ToArray()) == "added", "My words: a word added while the Words tab is open isn't lost");

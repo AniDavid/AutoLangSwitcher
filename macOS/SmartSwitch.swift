@@ -57,7 +57,9 @@ final class SmartSwitch {
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     var lastWord: (word: TypedWord, ender: String, pid: pid_t)?
     var fixUntil = Date.distantPast
-    var lastFix: LastFix?   // the last fix made, for Undo in the Control + right-click menu (ClickMenu.swift)
+    // For Undo in the Control + right-click menu (ClickMenu.swift): the last fix while it is known where it is, and the latest ones.
+    var lastFix: LastFix?
+    var recentFixes: [LastFix] = []   // newest first; never saved
     var returnDeadline = Date.distantPast   // a fix made inside the tap after this is dropped
     // Words never to change (lower case): the ones whose fix the user undid, plus any the user added.
     var keepWords = Set<String>()
@@ -584,7 +586,12 @@ final class SmartSwitch {
         history.removeAll()   // the screen now differs from what was typed
         word.removeAll()
         lastWord = nil
-        lastFix = fixIsUndo || thenReturn != nil ? nil : LastFix(pid: fixPid, back: fixBack, text: text, backSource: fixBackSource, learn: !fixForced)
+        lastFix = nil
+        if !fixIsUndo {
+            let made = LastFix(pid: fixPid, back: fixBack, text: text, backSource: fixBackSource, learn: !fixForced)
+            rememberFix(made)
+            if thenReturn == nil { lastFix = made }
+        }
         if fixIsUndo, fixForced {
             app.log("smart switch \(app.currentApp ?? "?"): fix undone")
             return true

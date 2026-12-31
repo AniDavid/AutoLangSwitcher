@@ -15,7 +15,6 @@ extension SmartSwitch {
         }
         let how = key == nil ? "menu" : "\(fixKeyName) pressed"
         copySelection { text, saved, restore in
-            let board = NSPasteboard.general
             let current = self.layouts.first { $0.id == InputSources.currentID() }
             guard let t = text, !t.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
                   let result = Self.convertSelection(t, self.layouts, current: current) else {
@@ -24,19 +23,27 @@ extension SmartSwitch {
                 else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), nothing in the selected text to change") }
                 return
             }
-            board.clearContents()
-            board.setString(result.text, forType: .string)
-            let ours = board.changeCount
-            Self.post(self.commandKey("v", kVK_ANSI_V), .maskCommand)
+            self.pasteOver(result.text, saved)
             // Undone from the menu by erasing: not over line breaks, where apps differ, and only while the typing is followed.
-            self.lastFix = self.tap == nil || t.count > LastFix.most || t.contains(where: { $0.isNewline || $0 == "\t" }) ? nil
-                : LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "", learn: false)
+            let made = LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "", learn: false)
+            let simple = t.count <= LastFix.most && !t.contains(where: { $0.isNewline || $0 == "\t" })
+            if simple { self.rememberFix(made) }
+            self.lastFix = simple && self.tap != nil ? made : nil
             InputSources.select(result.to.id)   // carry on typing in the language the text is in now
             self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), selected text (\(t.count) characters) " +
                          "changed to \(InputSources.name(result.to.id))")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {   // after the app has pasted
-                if board.changeCount == ours { Self.restoreClipboard(board, saved) }   // else something newer was copied
-            }
+        }
+    }
+
+    // Puts `text` in the place of the selection with Command-V, then `saved` back on the clipboard.
+    func pasteOver(_ text: String, _ saved: [NSPasteboardItem]) {
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(text, forType: .string)
+        let ours = board.changeCount
+        Self.post(commandKey("v", kVK_ANSI_V), .maskCommand)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {   // after the app has pasted
+            if board.changeCount == ours { Self.restoreClipboard(board, saved) }   // else something newer was copied
         }
     }
 

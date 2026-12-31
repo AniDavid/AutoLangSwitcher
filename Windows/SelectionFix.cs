@@ -27,31 +27,40 @@ partial class AutoLangSwitcherContext
                 else if (pressed) Win32.Tap(key.Vk, key.CtrlShift);   // nothing selected
                 return;
             }
-            try { Clipboard.SetText(changed); }
-            catch (Exception ex)
-            {
-                Log("smart switch " + curExe + ": could not use the clipboard: " + ex.Message);
-                RestoreClipboard(saved);
-                return;
-            }
-            uint ours = Win32.GetClipboardSequenceNumber();
-            Win32.CtrlKey(0x56);   // Ctrl+V
+            if (!PasteOver(changed, saved)) return;
             // Undone from the menu by erasing: not over line breaks, where programs differ, and only while the typing is followed.
-            lastFix = keyHook == IntPtr.Zero || text.Length > LastFix.Most || text.IndexOfAny(new char[] { '\r', '\n', '\t' }) >= 0 ? null :
-                new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd), false);
+            LastFix made = new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd), false);
+            bool simple = text.Length <= LastFix.Most && text.IndexOfAny(new char[] { '\r', '\n', '\t' }) < 0;
+            if (simple) RememberFix(made);
+            lastFix = simple && keyHook != IntPtr.Zero ? made : null;
             int error;
             Win32.RequestLayout(hwnd, to, out error);   // carry on typing in the language the text is in now
             Log("smart switch " + curExe + ": " + how + ", selected text (" + text.Length + " characters) changed to " + Win32.LayoutName(to));
-            Timer later = new Timer();
-            later.Interval = 500;   // after the program has pasted
-            later.Tick += delegate
-            {
-                later.Stop();
-                later.Dispose();
-                if (Win32.GetClipboardSequenceNumber() == ours) RestoreClipboard(saved);   // else something newer was copied
-            };
-            later.Start();
         });
+    }
+
+    // Puts `text` in the place of the selection with Ctrl+V, then `saved` back on the clipboard. False if it couldn't.
+    bool PasteOver(string text, DataObject saved)
+    {
+        try { Clipboard.SetText(text); }
+        catch (Exception ex)
+        {
+            Log("smart switch " + curExe + ": could not use the clipboard: " + ex.Message);
+            RestoreClipboard(saved);
+            return false;
+        }
+        uint ours = Win32.GetClipboardSequenceNumber();
+        Win32.CtrlKey(0x56);   // Ctrl+V
+        Timer later = new Timer();
+        later.Interval = 500;   // after the program has pasted
+        later.Tick += delegate
+        {
+            later.Stop();
+            later.Dispose();
+            if (Win32.GetClipboardSequenceNumber() == ours) RestoreClipboard(saved);   // else something newer was copied
+        };
+        later.Start();
+        return true;
     }
 
     // Reads the selected text with Ctrl+C: null when nothing is selected. `then` also gets the clipboard as it was, and
