@@ -1,8 +1,31 @@
 import Cocoa
 
-// The What's new tab: the latest version's changes, then the history. Newest first; add an entry with each release.
+// The What's new tab, and the window with the same page that opens once after an update: the latest version's changes, then the history. Newest first; add an entry with each release.
 // Mac changes only (the Windows app has its own). NSAttributedString reads simple HTML and CSS only.
 extension AppDelegate {
+    // Remembers the version, so the window opens only once. Not on a new install: nothing is new there.
+    func showWhatsNewOnce(newInstall: Bool) {
+        guard appVersion != "0", Self.isNewer(appVersion, UserDefaults.standard.string(forKey: "whatsNewShown") ?? "0") else { return }
+        UserDefaults.standard.set(appVersion, forKey: "whatsNewShown")
+        if !newInstall { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showWhatsNew() } }
+    }
+
+    func showWhatsNew() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 420),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.title = "AutoLangSwitcher was updated"
+        window.minSize = NSSize(width: 360, height: 260)
+        window.isReleasedWhenClosed = false   // kept in whatsNewWindow
+        let ok = NSButton(title: "OK", target: window, action: #selector(NSWindow.performClose(_:)))
+        ok.keyEquivalent = "\r"
+        window.contentView = richTab(Self.richPage(Self.whatsNewHTML), [ok])
+        window.center()
+        whatsNewWindow = window
+        NSApp.activate(ignoringOtherApps: true)   // menu bar apps are in the background
+        window.makeKeyAndOrderFront(nil)
+        log("what's new in \(appVersion) shown")
+    }
+
     static let whatsNewHTML = """
         <html><head><meta charset='utf-8'><style>
         body { font-family: -apple-system, 'Helvetica Neue', sans-serif; font-size: 13px; color: #222; }

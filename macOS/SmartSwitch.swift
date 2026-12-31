@@ -57,6 +57,9 @@ final class SmartSwitch {
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     var lastWord: (word: TypedWord, ender: String, pid: pid_t)?
     var fixUntil = Date.distantPast
+    // For Undo in the Control + right-click menu (ClickMenu.swift): the last fix while it is known where it is, and the latest ones.
+    var lastFix: LastFix?
+    var recentFixes: [LastFix] = []   // newest first; never saved
     var returnDeadline = Date.distantPast   // a fix made inside the tap after this is dropped
     // Words never to change (lower case): the ones whose fix the user undid, plus any the user added.
     var keepWords = Set<String>()
@@ -105,8 +108,19 @@ final class SmartSwitch {
 
     var myWordsText: String { Self.myWords.sorted().joined(separator: "\n") }
 
-    func setMyWords(_ text: String) {
-        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
+    func setMyWords(_ text: String, keeping: Set<String> = []) {
+        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() }).union(keeping)
+        saveMyWords()
+    }
+
+    // False if it was there already.
+    func addMyWord(_ word: String) -> Bool {
+        let added = Self.myWords.insert(word.lowercased()).inserted
+        if added { saveMyWords() }
+        return added
+    }
+
+    private func saveMyWords() {
         UserDefaults.standard.set(Self.myWords.sorted(), forKey: "smartSwitchMyWords")
     }
 
@@ -209,6 +223,7 @@ final class SmartSwitch {
         _ = spellersReady()   // load them soon: a word ended with Return is checked inside the tap
         app.log("smart switch on")
         app.appKeys.moveFirst()
+        app.clickMenu.moveFirst()
     }
 
     func stop() {
@@ -218,6 +233,7 @@ final class SmartSwitch {
         tap = nil
         endRun()
         setFix(nil)
+        lastFix = nil   // the typing after it isn't seen any more
         app.log("smart switch off")
     }
 
@@ -246,10 +262,12 @@ final class SmartSwitch {
             return false
         }
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return false }
+        if app.clickMenu.isOpen { return false }   // choosing from this app's own menu
         if type != .keyDown {
             endRun()       // a click may have moved the cursor
             saved = nil    // shortcut: any click, even on the Dock; telling where it landed needs the window list
             setFix(nil)
+            lastFix = nil
             return false
         }
         if isOffHere() { return false }   // its keys are left alone and don't touch other apps' words
@@ -272,11 +290,12 @@ final class SmartSwitch {
             // Nothing typed just now (a click, Shift+arrows or Command-A clears that): change the selected text,
             // if any (SelectionFix.swift). The key is held back, and sent on when nothing is selected.
             if on, !app.paused, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
-                DispatchQueue.main.async { self.fixSelection(pid: pid, code: code, flags: flags) }
+                DispatchQueue.main.async { self.fixSelection(pid: pid, key: (code, flags)) }
                 return true
             }
         }
         keyCount += 1
+        trackLastFix(code, flags)
         if Int(code) == kVK_Space, fixText != nil, fixOpenEnd, !fixIsUndo, !app.paused,
            NSWorkspace.shared.frontmostApplication?.processIdentifier == fixPid {
             // "akuo," then Space: the suggestion stays, and the fix keeps the Space.
@@ -406,6 +425,7 @@ final class SmartSwitch {
     func markTyped(inWord: Bool = true) {
         keyCount += 1   // also cancels a word check still waiting to run
         setFix(nil)
+        lastFix = nil
         endRun()
         marked = inWord
     }
@@ -566,6 +586,12 @@ final class SmartSwitch {
         history.removeAll()   // the screen now differs from what was typed
         word.removeAll()
         lastWord = nil
+        lastFix = nil
+        if !fixIsUndo {
+            let made = LastFix(pid: fixPid, back: fixBack, text: text, backSource: fixBackSource)
+            rememberFix(made)
+            if thenReturn == nil { lastFix = made }
+        }
         if fixIsUndo, fixForced {
             app.log("smart switch \(app.currentApp ?? "?"): fix undone")
             return true

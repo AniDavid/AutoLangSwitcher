@@ -1,7 +1,77 @@
-// The What's new tab: the latest version's changes, then the history. Newest first; add an entry with each release.
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// The What's new tab, and the window with the same page that opens once after an update: the latest version's changes, then the history. Newest first; add an entry with each release.
 // Windows changes only (the Mac app has its own). Plain ASCII: other letters are written as HTML entities.
 partial class AutoLangSwitcherContext
 {
+    static Version ThisVersion { get { return typeof(AutoLangSwitcherContext).Assembly.GetName().Version; } }
+
+    // Is this the first start of a newer version? Remembers the version, so the answer is true only once.
+    bool IsUpdated()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+            {
+                if (!IsNewerThanShown(k.GetValue("WhatsNewShown") as string, ThisVersion)) return false;
+                k.SetValue("WhatsNewShown", ThisVersion.ToString(3));
+                return true;
+            }
+        }
+        catch (Exception ex) { Log("could not save which What's new was shown: " + ex.Message); return false; }
+    }
+
+    // shown: null when the version before this one didn't have the window yet.
+    static bool IsNewerThanShown(string shown, Version current)
+    {
+        Version v;
+        return !Version.TryParse(shown, out v) || IsNewer(current, v);
+    }
+
+    static void WhatsNewSelfTest(Action<bool, string> check)
+    {
+        Version v = new Version("1.9.0.0");
+        check(IsNewerThanShown(null, v) && IsNewerThanShown("1.8.0", v) && !IsNewerThanShown("1.9.0", v) && !IsNewerThanShown("1.10.0", v),
+            "what's new: opens once after an update, not after going back to an older version");
+        check(WhatsNewHtml.Contains("<h1>What's new in " + ThisVersion.ToString(3) + "</h1>"), "what's new: the page is about this version");
+    }
+
+    void ShowWhatsNew()
+    {
+        Form form = new Form();
+        form.Text = Title + " was updated";
+        form.Icon = tray.Icon;
+        form.StartPosition = FormStartPosition.CenterScreen;
+        form.Size = new Size(600, 440);
+        form.MinimumSize = new Size(360, 260);
+        form.MaximizeBox = form.MinimizeBox = false;
+        Button ok = new Button();
+        ok.Text = "OK";
+        ok.AutoSize = true;
+        ok.Click += delegate { form.Close(); };
+        FlowLayoutPanel bar = new FlowLayoutPanel();
+        bar.Dock = DockStyle.Bottom;
+        bar.FlowDirection = FlowDirection.RightToLeft;
+        bar.AutoSize = true;
+        bar.Padding = new Padding(8);
+        bar.Controls.Add(ok);
+        form.Controls.Add(MakePage(WhatsNewHtml));   // Fill is added first so it docks last
+        form.Controls.Add(bar);
+        form.AcceptButton = form.CancelButton = ok;
+        form.ActiveControl = ok;
+        float scale = form.DeviceDpi / 96f;
+        if (scale > 1.01f) form.Scale(new SizeF(scale, scale));
+        // It opens from the tray, behind whatever program is in front: brought to the top once, but not kept there.
+        form.TopMost = true;
+        form.Shown += delegate { form.TopMost = false; };
+        form.Show();
+        form.Activate();
+        Log("what's new in " + ThisVersion.ToString(3) + " shown");
+    }
+
     const string WhatsNewHtml = @"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'>
 <style>

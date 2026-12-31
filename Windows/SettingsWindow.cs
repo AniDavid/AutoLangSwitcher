@@ -388,6 +388,13 @@ partial class AutoLangSwitcherContext
         sitesBox.CheckedChanged += delegate { SetSites(sitesBox.Checked); };
         general.Controls.Add(sitesBox);
 
+        CheckBox menuBox = new CheckBox();
+        menuBox.Text = "Show this app's menu on Ctrl + right-click";
+        menuBox.AutoSize = true;
+        menuBox.Checked = clickMenuOn;
+        menuBox.CheckedChanged += delegate { SetClickMenu(menuBox.Checked); };
+        general.Controls.Add(menuBox);
+
         CheckBox smartBox = new CheckBox();
         smartBox.Text = "Smart Keyboard Auto Switch: fix words typed in the wrong keyboard language";
         smartBox.AutoSize = true;
@@ -442,8 +449,16 @@ partial class AutoLangSwitcherContext
         myBox.ScrollBars = ScrollBars.Vertical;
         myBox.Dock = DockStyle.Fill;
         myBox.Text = WordsText(myWords);
-        myBox.Leave += delegate { SetMyWords(myBox.Text, true); myBox.Text = WordsText(myWords); };
-        form.FormClosing += delegate { SetMyWords(myBox.Text, true); };
+        // As for the never-change list below: a word added from the menu while the window is open isn't in the box.
+        HashSet<string> myShown = new HashSet<string>(myWords, StringComparer.OrdinalIgnoreCase);
+        Action fillMine = delegate
+        {
+            MergeMyWords(myBox.Text, myShown);
+            myShown = new HashSet<string>(myWords, StringComparer.OrdinalIgnoreCase);
+            myBox.Text = WordsText(myWords);
+        };
+        myBox.Leave += delegate { fillMine(); };
+        form.FormClosing += delegate { MergeMyWords(myBox.Text, myShown); };
         Label keepLabel = new Label();
         keepLabel.AutoSize = true;
         keepLabel.MaximumSize = new Size(580, 0);
@@ -587,7 +602,7 @@ partial class AutoLangSwitcherContext
         TabPage keysTab = MakeAppKeysTab(form, out fillKeys);
         tabs.TabPages.AddRange(new TabPage[] { appsTab, sitesTab, generalTab, offTab, wordsTab, keysTab, fileTab, logTab, newTab, helpTab });
         // Reload a tab each time it is shown, so it is never out of date.
-        tabs.SelectedIndexChanged += delegate
+        Action reload = delegate
         {
             if (tabs.SelectedTab == appsTab) fillApps();
             else if (tabs.SelectedTab == sitesTab) fillSites();
@@ -595,12 +610,15 @@ partial class AutoLangSwitcherContext
             else if (tabs.SelectedTab == keysTab) fillKeys();
             else if (tabs.SelectedTab == fileTab) fillFile();
             else if (tabs.SelectedTab == logTab) fillLog();
+            else if (tabs.SelectedTab == wordsTab) { fillMine(); saveKeep(null, null); }
         };
+        tabs.SelectedIndexChanged += delegate { reload(); };
+        refreshSettings = reload;
         fillApps();
         fillSites();
 
         form.Controls.Add(tabs);
-        form.FormClosed += delegate { settingsForm = null; settingsTabs = null; pauseBox = null; };
+        form.FormClosed += delegate { settingsForm = null; settingsTabs = null; pauseBox = null; refreshSettings = null; };
         settingsForm = form;
         settingsTabs = tabs;
         // On a scaled screen (125%, 150%...) the text is already bigger; make the window and columns grow with it.

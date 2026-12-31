@@ -142,6 +142,7 @@ partial class AutoLangSwitcherContext
             else
             {
                 updateBalloon = true;
+                noteBalloon = false;
                 tray.ShowBalloonTip(15000, Title, "Version " + newVersion + " is available. Click here to " +
                     (winget ? "install" : "download") + " it.", ToolTipIcon.Info);
             }

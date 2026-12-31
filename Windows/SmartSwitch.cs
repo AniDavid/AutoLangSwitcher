@@ -83,6 +83,9 @@ partial class AutoLangSwitcherContext
     string fixText, fixBack;
     IntPtr fixHwnd, fixLayout, fixBackLayout;
     int fixErase, fixUntil;
+    // For Undo in the Ctrl + right-click menu (ClickMenu.cs): the last fix while it is known where it is, and the latest ones.
+    LastFix lastFix;
+    readonly List<LastFix> recentFixes = new List<LastFix>();   // newest first; never saved
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     TypedWord lastWord;
     string lastEnder;
@@ -130,7 +133,7 @@ partial class AutoLangSwitcherContext
             Log("could not read the list of programs where smart switch is off: " + ex.Message);
             foreach (string exe in DefaultOffApps) offApps.Add(exe);
         }
-        tray.BalloonTipClicked += delegate { ApplyFix(); };
+        tray.BalloonTipClicked += delegate { if (!noteBalloon) ApplyFix(); };
         if (smartOn) StartSmart();
     }
 
@@ -171,7 +174,11 @@ partial class AutoLangSwitcherContext
         myWords.Clear();
         foreach (string w in text.Split(new char[] { ' ', ',', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries))
             myWords.Add(w);
-        if (!save) return;
+        if (save) SaveMyWords();
+    }
+
+    void SaveMyWords()
+    {
         try
         {
             SavedFile.Write(MyWordsFile, WordsText(myWords) + "\r\n");
@@ -260,11 +267,26 @@ partial class AutoLangSwitcherContext
     // The settings box's text, plus words added to the list (by an undo) since the box showed `shown`.
     void MergeKeepWords(string text, ICollection<string> shown)
     {
-        List<string> added = new List<string>();
-        foreach (string w in keepWords) if (!shown.Contains(w)) added.Add(w);
+        List<string> added = AddedSince(keepWords, shown);
         SetKeepWords(text, false);
-        foreach (string w in added) keepWords.Add(w);
+        keepWords.UnionWith(added);
         SaveKeepWords();
+    }
+
+    // The same for My words (added from the Ctrl + right-click menu).
+    void MergeMyWords(string text, ICollection<string> shown)
+    {
+        List<string> added = AddedSince(myWords, shown);
+        SetMyWords(text, false);
+        myWords.UnionWith(added);
+        SaveMyWords();
+    }
+
+    static List<string> AddedSince(IEnumerable<string> words, ICollection<string> shown)
+    {
+        List<string> added = new List<string>();
+        foreach (string w in words) if (!shown.Contains(w)) added.Add(w);
+        return added;
     }
 
     // Is the typed word on the never-change list? Undone words are saved without a trailing comma or
@@ -301,7 +323,6 @@ partial class AutoLangSwitcherContext
     void StartSmart()
     {
         if (keyHook != IntPtr.Zero) return;
-        ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         keyProc = OnKeyHook;
         keyHook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, keyProc, Win32.GetModuleHandle(null), 0);
         mouseProc = OnMouseHook;
@@ -311,6 +332,7 @@ partial class AutoLangSwitcherContext
         SpellersReady();   // load the dictionaries soon: a word ended with Enter is checked inside the hook
         // The hook set last is asked first, and app keys must be: they may hold back a key this one would count as typed.
         if (appKeyHook != IntPtr.Zero) { StopAppKeys(); HookAppKeys(); }
+        if (clickMenuHook != IntPtr.Zero) HookClickMenu();
     }
 
     void StopSmart()
@@ -323,6 +345,7 @@ partial class AutoLangSwitcherContext
         word.Clear();
         history.Clear();
         fixText = null;
+        lastFix = null;   // the typing after it isn't seen any more
         Log("smart switch off");
     }
 
@@ -341,6 +364,7 @@ partial class AutoLangSwitcherContext
                     // Typed by another program (a text expander, a macro): the word no longer matches the screen.
                     keyCount++;
                     fixText = null;
+                    lastFix = null;
                     EndRun();
                 }
             }
@@ -360,8 +384,12 @@ partial class AutoLangSwitcherContext
             if (nCode >= 0 && (msg == 0x201 || msg == 0x204 || msg == 0x207))   // left, right, middle button down
             {
                 IntPtr root = Win32.RootAt(Marshal.ReadInt32(lParam, 0), Marshal.ReadInt32(lParam, 4));
+                // Choosing from this app's own menu doesn't move the program's cursor.
+                bool ownMenu = ClickMenuOpen && Win32.ProcessIdOf(root) == ownPid;
                 // A click into the window being typed in, even from another window, may move its cursor.
-                if (root == Win32.RootOf(Win32.GetForegroundWindow()) || (wordHwnd != IntPtr.Zero && root == Win32.RootOf(wordHwnd)))
+                if (!ownMenu && lastFix != null && root == Win32.RootOf(lastFix.Hwnd)) lastFix = null;
+                if (ownMenu) { }
+                else if (root == Win32.RootOf(Win32.GetForegroundWindow()) || (wordHwnd != IntPtr.Zero && root == Win32.RootOf(wordHwnd)))
                 {
                     keyCount++;   // also cancels a word check still waiting to run
                     fixText = null;
@@ -406,6 +434,7 @@ partial class AutoLangSwitcherContext
     // Returns true to swallow the key: the fix key when it applies a fix, or Enter when a fix comes first.
     bool OnKey(uint vk, uint sc)
     {
+        if (ClickMenuOpen) return false;   // arrows and Esc in this app's own menu
         // A program on the off list: its keys are left alone and don't touch the word of other windows.
         if (IsOffIn(Win32.GetForegroundWindow())) return false;
         if (IsFixKey(vk))
@@ -436,6 +465,7 @@ partial class AutoLangSwitcherContext
         }
         if (IsModifier(vk)) return false;
         keyCount++;
+        TrackLastFix(vk, sc);
         if (vk == VK_SPACE && fixText != null && fixOpenEnd && !fixIsUndo && !paused &&
             Win32.GetForegroundWindow() == fixHwnd)
         {
@@ -714,7 +744,7 @@ partial class AutoLangSwitcherContext
         fixOpenEnd = ender.Length == 1 && ender != " " && thenKey == 0;
         fixUntil = Environment.TickCount + 10000;
         if (smartAuto || force) return ApplyFix(thenKey);
-        updateBalloon = false;   // a click on this one makes the fix, not the update
+        updateBalloon = noteBalloon = false;   // a click on this one makes the fix, not the update
         tray.ShowBalloonTip(10000, Title, suggestion, ToolTipIcon.Info);
         return false;
     }
@@ -741,6 +771,13 @@ partial class AutoLangSwitcherContext
         history.Clear();   // the screen now differs from what was typed
         word.Clear();
         hasLastWord = false;
+        lastFix = null;
+        if (!fixIsUndo)
+        {
+            LastFix made = new LastFix(fixHwnd, fixBack, text, fixBackLayout);
+            RememberFix(made);
+            if (thenKey == 0) lastFix = made;
+        }
         if (fixIsUndo && fixForced)
         {
             Log("smart switch " + curExe + ": fix undone");
@@ -1079,7 +1116,9 @@ partial class AutoLangSwitcherContext
         RuleSelfTest(check);
         Browsers.SelfTest(check);
         WelcomeSelfTest(check);
+        WhatsNewSelfTest(check);
         AppKeysSelfTest(check);
+        ClickMenuSelfTest(check);
         SavedFile.SelfTest(check);
         Startup.SelfTest(check);
         HelpSelfTest(check);

@@ -136,6 +136,7 @@ partial class AutoLangSwitcherContext
         Win32.Retype(0, mark.ToString());   // lets go of Right Alt first, which also closes the chart
         keyCount++;   // also cancels a word check still waiting to run
         fixText = null;
+        lastFix = null;
         EndRun();
         marked = !char.IsPunctuation(mark);   // a word may start after «
     }
