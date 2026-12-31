@@ -68,6 +68,9 @@ static partial class Win32
         return root != IntPtr.Zero ? root : hwnd;
     }
 
+    // A window that never comes to the front: a pop-up toolbar, or the see-through one WhatsApp's web view keeps.
+    public static bool IsNoActivate(IntPtr hwnd) { return (GetWindowLong(hwnd, -20 /* GWL_EXSTYLE */) & 0x08000000 /* WS_EX_NOACTIVATE */) != 0; }
+
     public static uint ProcessIdOf(IntPtr hwnd)
     {
         uint pid;
