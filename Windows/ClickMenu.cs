@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// Ctrl + right-click in any program: this app's own menu, at the pointer, for that program. A plain right-click, or one with
+// other keys held, is never touched. The mouse hook exists only while the tick box on the General tab is on.
+partial class AutoLangSwitcherContext
+{
+    const int MenuUndoMs = 60000;   // how long after a fix the menu can undo it (the fix key: 10 seconds)
+
+    bool clickMenuOn = true;
+    Win32.LowLevelProc clickMenuProc;   // kept in a field so the GC does not collect it
+    IntPtr clickMenuHook = IntPtr.Zero;
+    readonly ClickGate clickGate = new ClickGate();
+    ContextMenuStrip clickMenu;         // the last one opened
+    Action refreshSettings;             // reloads the tab shown in the Settings window; null while it is closed
+
+    bool ClickMenuOpen { get { return clickMenu != null && clickMenu.Visible; } }
+
+    // ---------------------------------------------------------------- Setting and hook
+    void LoadClickMenu()
+    {
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(SettingsKey))
+                if (k != null) clickMenuOn = Convert.ToInt32(k.GetValue("ClickMenu", 1)) == 1;
+        }
+        catch (Exception ex) { Log("could not read the Ctrl + right-click setting: " + ex.Message); }
+        HookClickMenu();
+    }
+
+    void SetClickMenu(bool on)
+    {
+        clickMenuOn = on;
+        try
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                k.SetValue("ClickMenu", on ? 1 : 0, RegistryValueKind.DWord);
+        }
+        catch (Exception ex) { Log("could not save the Ctrl + right-click setting: " + ex.Message); }
+        HookClickMenu();
+    }
+
+    // Starts the hook, stops it, or starts it again: the hook set last is asked first, and this one must be asked before
+    // smart switch's, which forgets the fix that can be undone on every click it sees.
+    void HookClickMenu()
+    {
+        StopClickMenu();
+        if (!clickMenuOn) return;
+        clickMenuProc = OnClickMenuHook;
+        clickMenuHook = Win32.SetWindowsHookEx(Win32.WH_MOUSE_LL, clickMenuProc, Win32.GetModuleHandle(null), 0);
+        if (clickMenuHook == IntPtr.Zero) Log("Ctrl + right-click menu FAILED to start (error " + Marshal.GetLastWin32Error() + ")");
+    }
+
+    void StopClickMenu()
+    {
+        if (clickMenuHook != IntPtr.Zero) Win32.UnhookWindowsHookEx(clickMenuHook);
+        clickMenuHook = IntPtr.Zero;
+    }
+
+    IntPtr OnClickMenuHook(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            int msg = wParam.ToInt32();
+            if (nCode >= 0 && msg == 0x204)   // right button down
+            {
+                bool other = paused || Win32.IsDown(0x10) || Win32.IsDown(0x12) || Win32.IsDown(0x5B) || Win32.IsDown(0x5C);
+                if (clickGate.Down(Win32.IsDown(0x11), other, HasClickMenu)) return (IntPtr)1;
+            }
+            else if (nCode >= 0 && msg == 0x205 && clickGate.Up())   // right button up
+            {
+                ui.Post(delegate { ShowClickMenu(); }, null);
+                return (IntPtr)1;
+            }
+        }
+        catch { /* never let a hook callback crash the app */ }
+        return Win32.CallNextHookEx(clickMenuHook, nCode, wParam, lParam);
+    }
+
+    // Decides which clicks are this app's. No Windows calls, so the self-test can run it.
+    class ClickGate
+    {
+        bool held;   // the button went down for the menu: its release is kept from the program too
+
+        // Returns true to keep the click from the program. `usable` is only asked for a click with Ctrl alone.
+        public bool Down(bool ctrl, bool other, Func<bool> usable)
+        {
+            held = ctrl && !other && usable();
+            return held;
+        }
+
+        public bool Up()
+        {
+            bool was = held;
+            held = false;
+            return was;
+        }
+    }
+
+    static IntPtr RootAtPointer()
+    {
+        Point at = Cursor.Position;   // not the hook's own point, which isn't scaled like this program's windows
+        return Win32.RootAt(at.X, at.Y);
+    }
+
+    // Is the pointer over a program's window: not the taskbar, the desktop, or this app?
+    bool HasClickMenu()
+    {
+        IntPtr root = RootAtPointer();
+        if (root == IntPtr.Zero || IsIgnored(root)) return false;
+        string exe = Win32.ResolveExe(root);
+        return exe != null && (exe != "explorer.exe" || Win32.ClassNameOf(root) == "CabinetWClass");
+    }
+
+    // ---------------------------------------------------------------- The menu
+    void ShowClickMenu()
+    {
+        IntPtr root = RootAtPointer();
+        if (Win32.RootOf(Win32.GetForegroundWindow()) != root) Win32.BringToFront(root);
+        IntPtr hwnd = Win32.GetForegroundWindow();   // a dialog, when the clicked window has one open
+        OnForeground(hwnd);
+        if (Win32.RootOf(hwnd) != curHwnd || curApp == null) return;
+
+        if (clickMenu != null) clickMenu.Dispose();
+        ContextMenuStrip menu = clickMenu = MakeClickMenu(hwnd);
+        menu.Closed += delegate(object sender, ToolStripDropDownClosedEventArgs e)
+        {
+            // After a click elsewhere, the window clicked keeps the focus.
+            if (e.CloseReason != ToolStripDropDownCloseReason.ItemClicked && e.CloseReason != ToolStripDropDownCloseReason.Keyboard) return;
+            // Posted: the item's own action comes first, and may have opened Settings.
+            ui.Post(delegate { if (Form.ActiveForm == null && Win32.GetForegroundWindow() != hwnd) Win32.BringToFront(hwnd); }, null);
+        };
+        menu.Show(Cursor.Position);
+        Win32.BringToFront(menu.Handle);   // so that Esc, the arrow keys and a click outside work
+        menu.Focus();
+    }
+
+    ContextMenuStrip MakeClickMenu(IntPtr hwnd)
+    {
+        ContextMenuStrip menu = new ContextMenuStrip();
+        string undo = UndoWord(hwnd);
+        ToolStripMenuItem undoItem = new ToolStripMenuItem(undo == null ? "Undo fix" : "Undo fix: put \"" + Shorten(undo).Replace("&", "&&") + "\" back", null,
+            delegate { WhenInFront(hwnd, delegate { UndoFromMenu(hwnd, undo); }); });
+        undoItem.Enabled = undo != null;
+        menu.Items.Add(undoItem);
+
+        // Reading the selection means Ctrl+C, which stops the running command in a terminal: not where smart switch is off.
+        bool off = IsOffIn(hwnd);
+        ToolStripMenuItem fixItem = new ToolStripMenuItem("Fix selected text", null,
+            delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { FixSelection(hwnd, safe, false); }); }); });
+        ToolStripMenuItem addItem = new ToolStripMenuItem("Add selected word to My words", null,
+            delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { AddSelectedWord(hwnd, safe); }); }); });
+        fixItem.Enabled = addItem.Enabled = !off;
+        menu.Items.Add(fixItem);
+        menu.Items.Add(addItem);
+        menu.Items.Add(new ToolStripSeparator());
+
+        ToolStripMenuItem langs = new ToolStripMenuItem("Switch language");
+        IntPtr now = expected != IntPtr.Zero ? expected : Win32.LayoutOf(hwnd);
+        foreach (IntPtr hkl in Win32.Layouts())
+        {
+            IntPtr choice = hkl;
+            ToolStripMenuItem item = new ToolStripMenuItem(LayoutLabel(hkl), null, delegate { WhenInFront(hwnd, delegate { SwitchFromMenu(hwnd, choice); }); });
+            item.Checked = hkl == now;
+            langs.DropDownItems.Add(item);
+        }
+        menu.Items.Add(langs);
+
+        string key = curSite ?? curApp;
+        ToolStripMenuItem here = new ToolStripMenuItem(DisplayName(key).Replace("&", "&&"));
+        here.DropDown = AppMenu(new List<string> { key }, Browsers.IsSite(key), delegate { if (refreshSettings != null) refreshSettings(); });
+        menu.Items.Add(here);
+        menu.Items.Add(AppKeysMenu());
+        return menu;
+    }
+
+    static string Shorten(string text)
+    {
+        text = text.Trim();
+        return text.Length > 30 ? text.Substring(0, 30) + "..." : text;
+    }
+
+    // ---------------------------------------------------------------- What the items do
+    // Runs `then` once the program has the focus back, or not at all.
+    void WhenInFront(IntPtr hwnd, Action then)
+    {
+        int start = Environment.TickCount;
+        Timer wait = new Timer();
+        wait.Interval = 30;
+        wait.Tick += delegate
+        {
+            bool front = Win32.GetForegroundWindow() == hwnd;
+            if (!front && Environment.TickCount - start < 500) return;
+            wait.Stop();
+            wait.Dispose();
+            if (front) then();
+            else Log("menu: " + curApp + " did not get the focus back, nothing done");
+        };
+        wait.Start();
+    }
+
+    // `then` gets false in a password field, whose text must not be read.
+    void WithSafety(IntPtr hwnd, Action<bool> then)
+    {
+        System.Threading.Tasks.Task<bool> field = InPasswordField(hwnd);
+        WhenKnown(field, delegate { then(IsSafe(field)); });
+    }
+
+    // The words the last fix in this window can put back, or null.
+    string UndoWord(IntPtr hwnd)
+    {
+        return fixText != null && fixIsUndo && fixHwnd == hwnd && !Elapsed(fixUntil - FixMs + MenuUndoMs) ? fixText : null;
+    }
+
+    void UndoFromMenu(IntPtr hwnd, string word)
+    {
+        if (word == null || fixText != word || !fixIsUndo || fixHwnd != hwnd) return;   // typed or clicked meanwhile
+        fixUntil = Environment.TickCount + FixMs;
+        ApplyFix();
+    }
+
+    // The language picked is the user's choice: Poll remembers it like any other switch.
+    void SwitchFromMenu(IntPtr hwnd, IntPtr hkl)
+    {
+        expected = IntPtr.Zero;   // an automatic switch still being checked must not undo it
+        failedLayout = IntPtr.Zero;
+        ignoreUntil = Environment.TickCount + 300;   // not before the program has switched
+        int error;
+        if (!Win32.RequestLayout(hwnd, hkl, out error)) Log("menu: PostMessage failed (error " + error + ")");
+    }
+
+    void AddSelectedWord(IntPtr hwnd, bool safe)
+    {
+        if (!safe || Win32.GetForegroundWindow() != hwnd) return;
+        CopySelection(delegate(string text, DataObject saved, Action restore)
+        {
+            restore();
+            string word = OneWord(text);
+            if (word == null) { Note("Select one word first, then choose Add selected word."); return; }
+            bool added = myWords.Add(word);
+            if (added) SaveMyWords();
+            if (refreshSettings != null) refreshSettings();
+            Note("\"" + word + "\" " + (added ? "was added to My words." : "is already in My words."));
+        });
+    }
+
+    // The single word in a selection, without the punctuation around it; null for none, or more than one.
+    static string OneWord(string text)
+    {
+        string word = (text ?? "").Trim((WordEnders + " \t\r\n\u00A0\"()\u200E\u200F").ToCharArray());
+        if (word.Length == 0 || word.Length > 50 || word.IndexOf(',') >= 0) return null;   // My words is split at commas
+        bool letter = false;
+        foreach (char c in word)
+        {
+            if (char.IsWhiteSpace(c)) return null;
+            letter |= char.IsLetter(c);
+        }
+        return letter ? word : null;
+    }
+
+    bool noteBalloon;   // the balloon on screen only tells something: a click on it does nothing
+
+    void Note(string text)
+    {
+        updateBalloon = false;
+        noteBalloon = true;
+        tray.ShowBalloonTip(4000, Title, text, ToolTipIcon.Info);
+    }
+
+    static void ClickMenuSelfTest(Action<bool, string> check)
+    {
+        ClickGate g = new ClickGate();
+        Func<bool> yes = delegate { return true; }, no = delegate { return false; };
+        check(g.Down(true, false, yes) && g.Up() && !g.Up(), "menu: Ctrl + right-click opens it once, and the program sees neither press nor release");
+        check(!g.Down(false, false, yes) && !g.Up(), "menu: a plain right-click is left alone");
+        check(!g.Down(true, true, yes) && !g.Up(), "menu: with Shift, Alt or Windows held, or paused, the click is left alone");
+        check(!g.Down(true, false, no) && !g.Up(), "menu: a click on the taskbar or desktop is left alone");
+        check(!g.Down(false, false, delegate { throw new Exception(); }), "menu: a plain right-click doesn't even look at the window");
+        string shai = "\u05E9\u05D9", tsahal = "\u05E6\u05D4\"\u05DC";
+        check(OneWord(shai + ", ") == shai && OneWord("(hello).") == "hello" && OneWord(tsahal) == tsahal, "menu: the selected word, without the punctuation around it");
+        check(OneWord(null) == null && OneWord("") == null && OneWord("two words") == null && OneWord("a,b") == null && OneWord("123") == null,
+            "menu: nothing, several words or a number is not a word to add");
+        HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "kept", "removed", "added" };
+        string[] shown = { "kept", "removed" };
+        check(string.Join(" ", AddedSince(set, shown).ToArray()) == "added", "My words: a word added while the Words tab is open isn't lost");
+    }
+}

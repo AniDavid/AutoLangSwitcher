@@ -103,8 +103,10 @@ partial class AutoLangSwitcherContext : ApplicationContext
         saveTimer.Start();
 
         OnForeground(Win32.GetForegroundWindow());
+        ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         LoadSmartSettings();
         LoadAppKeys();
+        LoadClickMenu();
         StartUpdateChecks();
 
         if (firstRun || welcome)
@@ -145,6 +147,7 @@ partial class AutoLangSwitcherContext : ApplicationContext
         if (hook != IntPtr.Zero) Win32.UnhookWinEvent(hook);
         StopSmart();
         StopAppKeys();
+        StopClickMenu();
         pollTimer.Stop();
         saveTimer.Stop();
         updateTimer.Stop();
