@@ -1116,6 +1116,7 @@ partial class AutoLangSwitcherContext
         RuleSelfTest(check);
         Browsers.SelfTest(check);
         WelcomeSelfTest(check);
+        WhatsNewSelfTest(check);
         AppKeysSelfTest(check);
         ClickMenuSelfTest(check);
         SavedFile.SelfTest(check);

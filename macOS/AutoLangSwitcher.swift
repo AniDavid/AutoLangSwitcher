@@ -170,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Settings window parts, built in the extension below
     var settingsWindow: NSWindow?
+    var whatsNewWindow: NSWindow?
     var settingsTabs: NSTabView?
     var appsTable: NSTableView?
     var appRows: [(app: String, source: String)] = []
@@ -242,6 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
         capsBadgeOn = UserDefaults.standard.object(forKey: Self.capsBadgeKey) as? Bool ?? true
         log("started, \(map.count) app(s) loaded")
+        showWhatsNewOnce(newInstall: savedMap == nil)
 
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(appLaunched(_:)),
@@ -1157,13 +1159,13 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         richTab(Self.richPage(Self.whatsNewHTML))
     }
 
-    func richTab(_ content: NSAttributedString?) -> NSView {
+    func richTab(_ content: NSAttributedString?, _ buttons: [NSView] = []) -> NSView {
         let (scroll, text) = makeTextView()
         text.drawsBackground = true
         text.backgroundColor = .white   // the page has its own colors, also in dark mode
         text.textContainerInset = NSSize(width: 8, height: 8)
         if let content = content { text.textStorage?.setAttributedString(content) }
-        return page(scroll, [])
+        return page(scroll, buttons)
     }
 
     // The Help page as rich text. {IMG:name} becomes the picture help-name.png from the app's Resources

@@ -76,6 +76,8 @@ codesign --force --sign - "$APP"
 
 if [ -n "$DMG" ]; then
     VERSION=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
+    # The page opens by itself after an update, so it must be about this version.
+    grep -q "What's new in $VERSION<" WhatsNew.swift || { echo "WhatsNew.swift is not about $VERSION yet"; exit 1; }
     ln -s /Applications build/dmg/Applications
     # hdiutil sometimes fails with "Resource busy" on GitHub's Macs; trying again helps.
     for try in 1 2 3; do

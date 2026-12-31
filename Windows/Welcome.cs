@@ -20,16 +20,16 @@ partial class AutoLangSwitcherContext
         catch { return false; }
     }
 
-    // The MSI writes the Start menu shortcut's value there before the app first runs; it isn't a setting.
+    // Values that are not settings: the MSI writes the Start menu shortcut's before the app first runs, and IsUpdated its own.
     static bool OnlyInstallerValues(string[] names)
     {
-        foreach (string n in names) if (n != "StartMenuShortcut") return false;
+        foreach (string n in names) if (n != "StartMenuShortcut" && n != "WhatsNewShown") return false;
         return true;
     }
 
     static void WelcomeSelfTest(Action<bool, string> check)
     {
-        check(OnlyInstallerValues(new string[0]) && OnlyInstallerValues(new string[] { "StartMenuShortcut" }),
+        check(OnlyInstallerValues(new string[0]) && OnlyInstallerValues(new string[] { "StartMenuShortcut", "WhatsNewShown" }),
             "welcome: a new install (only the installer's value) is a first start");
         check(!OnlyInstallerValues(new string[] { "StartMenuShortcut", "CheckForUpdates" }),
             "welcome: saved settings mean it is not");

@@ -109,12 +109,18 @@ partial class AutoLangSwitcherContext : ApplicationContext
         LoadClickMenu();
         StartUpdateChecks();
 
-        if (firstRun || welcome)
+        bool updated = IsUpdated();   // also true on a first start, which gets the Welcome window instead
+        if (firstRun || welcome || updated)
         {
             // Once the message loop runs, so the tray icon is up behind the window.
             Timer welcomeTimer = new Timer();
             welcomeTimer.Interval = 500;
-            welcomeTimer.Tick += delegate { welcomeTimer.Stop(); welcomeTimer.Dispose(); ShowWelcome(firstRun); };
+            welcomeTimer.Tick += delegate
+            {
+                welcomeTimer.Stop();
+                welcomeTimer.Dispose();
+                if (firstRun || welcome) ShowWelcome(firstRun); else ShowWhatsNew();
+            };
             welcomeTimer.Start();
         }
     }
