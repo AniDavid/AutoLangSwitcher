@@ -28,9 +28,86 @@ struct ClickGate {
     }
 }
 
-final class ClickMenu: NSObject {
-    static let undoTime = 60.0   // how long after a fix the menu can undo it (the fix key: 10 seconds)
+// The last fix made, and what was typed after it. It can be undone as long as the text before the cursor is known to end
+// with both: a click, Return, an arrow or a shortcut ends it.
+struct LastFix {
+    static let most = 200   // characters to erase and type again
+    let pid: pid_t
+    let back: String, text: String   // the words as they were, and as fixed
+    let backSource: String
+    let learn: Bool                  // made by itself: undone words go on the never-change list
+    var after = ""
 
+    init(pid: pid_t, back: String, text: String, backSource: String, learn: Bool) {
+        self.pid = pid
+        self.back = back
+        self.text = text
+        self.backSource = backSource
+        self.learn = learn
+    }
+
+    mutating func erased() -> Bool { after.popLast() != nil }
+
+    // False: the text isn't known any more. nil: a key that types nothing.
+    mutating func typed(_ c: Character?) -> Bool {
+        guard let c = c, after.count < Self.most, !c.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return false }
+        after.append(c)
+        return true
+    }
+}
+
+extension SmartSwitch {
+    // Called for every key the user presses.
+    func trackLastFix(_ code: UInt16, _ flags: CGEventFlags) {
+        guard let fix = lastFix, NSWorkspace.shared.frontmostApplication?.processIdentifier == fix.pid else { return }
+        if Int(code) == kVK_Tab, flags.contains(.maskCommand) { return }   // Command-Tab
+        let known: Bool
+        if flags.contains(.maskCommand) || flags.contains(.maskControl) || IsSecureEventInputEnabled() {
+            known = false
+        } else if Int(code) == kVK_Delete {
+            known = !flags.contains(.maskAlternate) && lastFix!.erased()   // Option-Delete erases a whole word
+        } else if Int(code) == kVK_Space {
+            known = lastFix!.typed(" ")
+        } else {
+            let key = KeyStroke(code: code, shift: flags.contains(.maskShift), option: flags.contains(.maskAlternate), caps: flags.contains(.maskAlphaShift))
+            let id = InputSources.currentID()
+            known = lastFix!.typed(layouts.first { $0.id == id }.flatMap { Self.isDead(key, $0) ? nil : Self.char(key, $0) })
+        }
+        if !known { lastFix = nil }
+    }
+
+    // An accent key that waits for the next letter: the two make one character on the screen.
+    static func isDead(_ s: KeyStroke, _ layout: KeyLayout) -> Bool {
+        let mods = UInt32((s.shift ? shiftKey : 0) | (s.option ? optionKey : 0) | (s.caps ? alphaLock : 0)) >> 8
+        var dead: UInt32 = 0
+        var len = 0
+        var chars = [UniChar](repeating: 0, count: 4)
+        let status = layout.data.withUnsafeBytes { raw -> OSStatus in
+            guard let base = raw.baseAddress else { return OSStatus(paramErr) }
+            return UCKeyTranslate(base.assumingMemoryBound(to: UCKeyboardLayout.self), s.code, UInt16(kUCKeyActionDown),
+                                  mods, UInt32(LMGetKbdType()), 0, &dead, 4, &len, &chars)
+        }
+        return status == noErr && dead != 0
+    }
+
+    func undoLastFix() {
+        guard let fix = lastFix else { return }   // clicked meanwhile
+        keyCount += 1   // also cancels a word check still waiting to run
+        setFix(nil)
+        endRun()
+        lastFix = nil
+        // After typing on, the input source in use now is the right one.
+        if fix.after.isEmpty { InputSources.select(fix.backSource) }
+        Self.retype(erase: fix.text.count + fix.after.count, text: fix.back + fix.after)
+        if fix.learn {
+            setKeepWords(keepWordsText + "\n" + fix.back)
+            if app.settingsWindow != nil { app.refreshSelectedTab() }
+        }
+        app.log("smart switch \(app.currentApp ?? "?"): fix undone from the menu" + (fix.learn ? ", those words are on the never-change list now" : ""))
+    }
+}
+
+final class ClickMenu: NSObject {
     unowned let app: AppDelegate
     var on = true
     var tap: CFMachPort?
@@ -129,6 +206,7 @@ final class ClickMenu: NSObject {
         if !picked {   // maybe closed by a click in the app, which may have moved its cursor
             app.smart.endRun()
             app.smart.setFix(nil)
+            app.smart.lastFix = nil
         }
         DispatchQueue.main.async {   // after the action of the item, which may still be on its way
             let run = self.chosen
@@ -143,12 +221,8 @@ final class ClickMenu: NSObject {
         let menu = NSMenu()
         menu.autoenablesItems = false
         actions = []
-        let undo = undoWord(pid)
-        add(menu, undo.map { "Undo fix: put “\(Self.shorten($0))” back" } ?? "Undo Fix", enabled: undo != nil) { [weak self] in
-            guard let self = self, let word = undo, self.undoWord(pid) == word else { return }   // typed or clicked meanwhile
-            smart.fixUntil = Date().addingTimeInterval(SmartSwitch.fixTime)
-            smart.applyFix()
-        }
+        let undo = smart.lastFix.flatMap { $0.pid == pid ? $0 : nil }
+        add(menu, undo.map { "Undo Fix: put “\(Self.shorten($0.back))” back" } ?? "Undo Fix", enabled: undo != nil) { smart.undoLastFix() }
         // Reading the selection means Command-C: not where smart switch is off, as on Windows.
         let off = smart.isOffHere()
         add(menu, "Fix Selected Text", enabled: !off) {
@@ -212,14 +286,6 @@ final class ClickMenu: NSObject {
 
     // MARK: What the items do
 
-    // The words the last fix in this app can put back.
-    func undoWord(_ pid: pid_t) -> String? {
-        let smart = app.smart
-        guard smart.fixIsUndo, smart.fixPid == pid,
-              Date() < smart.fixUntil.addingTimeInterval(Self.undoTime - SmartSwitch.fixTime) else { return nil }
-        return smart.fixText
-    }
-
     func addSelectedWord(_ pid: pid_t) {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
         app.smart.copySelection { [weak self] text, _, restore in
@@ -273,6 +339,18 @@ final class ClickMenu: NSObject {
         let shai = "\u{05E9}\u{05D9}", tsahal = "\u{05E6}\u{05D4}\"\u{05DC}"
         check(oneWord(shai + ", ") == shai && oneWord("(hello).") == "hello" && oneWord(tsahal) == tsahal,
               "menu: the selected word, without the punctuation around it")
+        var fix = LastFix(pid: 0, back: "akuo ", text: "x ", backSource: "", learn: true)
+        steps = [fix.typed("a"), fix.typed("b"), fix.erased(), fix.typed(" ")]
+        check(!steps.contains(false) && fix.after == "a ", "undo: what was typed after the fix is kept, Delete too")
+        var fresh = LastFix(pid: 0, back: "a", text: "b", backSource: "", learn: true)
+        steps = [!fix.typed("\r"), !fix.typed(nil), !fresh.erased()]
+        check(!steps.contains(false), "undo: not after Return, an arrow, or erasing into the fixed word")
+        let us = SmartSwitch.keyboardLayouts(all: true).first { $0.id == "com.apple.keylayout.US" }
+        if let us = us {   // Option-E is the accent of é
+            let e = KeyStroke(code: UInt16(kVK_ANSI_E), shift: false, option: true, caps: false)
+            let plain = KeyStroke(code: UInt16(kVK_ANSI_E), shift: false, option: false, caps: false)
+            check(SmartSwitch.isDead(e, us) && !SmartSwitch.isDead(plain, us), "undo: accent keys that wait for a letter are recognized")
+        }
         check([nil, "", "two words", "a,b", "123"].allSatisfy { oneWord($0) == nil }, "menu: nothing, several words or a number is not a word to add")
         return fails
     }

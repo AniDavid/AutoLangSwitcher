@@ -36,6 +36,9 @@ partial class AutoLangSwitcherContext
             }
             uint ours = Win32.GetClipboardSequenceNumber();
             Win32.CtrlKey(0x56);   // Ctrl+V
+            // Undone from the menu by erasing: not over line breaks, where programs differ, and only while the typing is followed.
+            lastFix = keyHook == IntPtr.Zero || text.Length > LastFix.Most || text.IndexOfAny(new char[] { '\r', '\n', '\t' }) >= 0 ? null :
+                new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd), false);
             int error;
             Win32.RequestLayout(hwnd, to, out error);   // carry on typing in the language the text is in now
             Log("smart switch " + curExe + ": " + how + ", selected text (" + text.Length + " characters) changed to " + Win32.LayoutName(to));

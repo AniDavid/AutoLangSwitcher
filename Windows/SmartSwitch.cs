@@ -83,7 +83,7 @@ partial class AutoLangSwitcherContext
     string fixText, fixBack;
     IntPtr fixHwnd, fixLayout, fixBackLayout;
     int fixErase, fixUntil;
-    const int FixMs = 10000;   // how long a fix (or its undo) waits for the fix key
+    LastFix lastFix;   // the last fix made, for Undo in the Ctrl + right-click menu (ClickMenu.cs)
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     TypedWord lastWord;
     string lastEnder;
@@ -343,6 +343,7 @@ partial class AutoLangSwitcherContext
         word.Clear();
         history.Clear();
         fixText = null;
+        lastFix = null;   // the typing after it isn't seen any more
         Log("smart switch off");
     }
 
@@ -361,6 +362,7 @@ partial class AutoLangSwitcherContext
                     // Typed by another program (a text expander, a macro): the word no longer matches the screen.
                     keyCount++;
                     fixText = null;
+                    lastFix = null;
                     EndRun();
                 }
             }
@@ -383,6 +385,7 @@ partial class AutoLangSwitcherContext
                 // Choosing from this app's own menu doesn't move the program's cursor.
                 bool ownMenu = ClickMenuOpen && Win32.ProcessIdOf(root) == ownPid;
                 // A click into the window being typed in, even from another window, may move its cursor.
+                if (!ownMenu && lastFix != null && root == Win32.RootOf(lastFix.Hwnd)) lastFix = null;
                 if (ownMenu) { }
                 else if (root == Win32.RootOf(Win32.GetForegroundWindow()) || (wordHwnd != IntPtr.Zero && root == Win32.RootOf(wordHwnd)))
                 {
@@ -460,6 +463,7 @@ partial class AutoLangSwitcherContext
         }
         if (IsModifier(vk)) return false;
         keyCount++;
+        TrackLastFix(vk, sc);
         if (vk == VK_SPACE && fixText != null && fixOpenEnd && !fixIsUndo && !paused &&
             Win32.GetForegroundWindow() == fixHwnd)
         {
@@ -736,7 +740,7 @@ partial class AutoLangSwitcherContext
         fixIsUndo = false;
         fixCapsOff = capsOff;
         fixOpenEnd = ender.Length == 1 && ender != " " && thenKey == 0;
-        fixUntil = Environment.TickCount + FixMs;
+        fixUntil = Environment.TickCount + 10000;
         if (smartAuto || force) return ApplyFix(thenKey);
         updateBalloon = noteBalloon = false;   // a click on this one makes the fix, not the update
         tray.ShowBalloonTip(10000, Title, suggestion, ToolTipIcon.Info);
@@ -765,6 +769,7 @@ partial class AutoLangSwitcherContext
         history.Clear();   // the screen now differs from what was typed
         word.Clear();
         hasLastWord = false;
+        lastFix = fixIsUndo || thenKey != 0 ? null : new LastFix(fixHwnd, fixBack, text, fixBackLayout, !fixForced);
         if (fixIsUndo && fixForced)
         {
             Log("smart switch " + curExe + ": fix undone");
@@ -786,7 +791,7 @@ partial class AutoLangSwitcherContext
         IntPtr fixedLayout = fixLayout;
         fixLayout = fixBackLayout;
         fixBackLayout = fixedLayout;
-        fixUntil = Environment.TickCount + FixMs;
+        fixUntil = Environment.TickCount + 10000;
         return true;
     }
 

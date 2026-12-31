@@ -28,6 +28,9 @@ extension SmartSwitch {
             board.setString(result.text, forType: .string)
             let ours = board.changeCount
             Self.post(self.commandKey("v", kVK_ANSI_V), .maskCommand)
+            // Undone from the menu by erasing: not over line breaks, where apps differ, and only while the typing is followed.
+            self.lastFix = self.tap == nil || t.count > LastFix.most || t.contains(where: { $0.isNewline || $0 == "\t" }) ? nil
+                : LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "", learn: false)
             InputSources.select(result.to.id)   // carry on typing in the language the text is in now
             self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), selected text (\(t.count) characters) " +
                          "changed to \(InputSources.name(result.to.id))")

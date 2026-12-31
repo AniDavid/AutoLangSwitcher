@@ -9,8 +9,6 @@ using Microsoft.Win32;
 // other keys held, is never touched. The mouse hook exists only while the tick box on the General tab is on.
 partial class AutoLangSwitcherContext
 {
-    const int MenuUndoMs = 60000;   // how long after a fix the menu can undo it (the fix key: 10 seconds)
-
     bool clickMenuOn = true;
     Win32.LowLevelProc clickMenuProc;   // kept in a field so the GC does not collect it
     IntPtr clickMenuHook = IntPtr.Zero;
@@ -142,9 +140,9 @@ partial class AutoLangSwitcherContext
     ContextMenuStrip MakeClickMenu(IntPtr hwnd)
     {
         ContextMenuStrip menu = new ContextMenuStrip();
-        string undo = UndoWord(hwnd);
-        ToolStripMenuItem undoItem = new ToolStripMenuItem(undo == null ? "Undo fix" : "Undo fix: put \"" + Shorten(undo).Replace("&", "&&") + "\" back", null,
-            delegate { WhenInFront(hwnd, delegate { UndoFromMenu(hwnd, undo); }); });
+        LastFix undo = lastFix != null && lastFix.Hwnd == hwnd ? lastFix : null;
+        ToolStripMenuItem undoItem = new ToolStripMenuItem(undo == null ? "Undo fix" : "Undo fix: put \"" + Shorten(undo.Back).Replace("&", "&&") + "\" back", null,
+            delegate { WhenInFront(hwnd, delegate { UndoFromMenu(undo); }); });
         undoItem.Enabled = undo != null;
         menu.Items.Add(undoItem);
 
@@ -210,17 +208,71 @@ partial class AutoLangSwitcherContext
         WhenKnown(field, delegate { then(IsSafe(field)); });
     }
 
-    // The words the last fix in this window can put back, or null.
-    string UndoWord(IntPtr hwnd)
+    // The last fix made, and what was typed after it. It can be undone as long as the text before the cursor is known to end
+    // with both: a click, Enter, an arrow or a shortcut in that window ends it.
+    class LastFix
     {
-        return fixText != null && fixIsUndo && fixHwnd == hwnd && !Elapsed(fixUntil - FixMs + MenuUndoMs) ? fixText : null;
+        public const int Most = 200;   // characters to erase and type again
+        public readonly IntPtr Hwnd, BackLayout;
+        public readonly string Back, Text;   // the words as they were, and as fixed
+        public readonly bool Learn;          // made by itself: undone words go on the never-change list
+        public string After = "";
+
+        public LastFix(IntPtr hwnd, string back, string text, IntPtr backLayout, bool learn)
+        {
+            Hwnd = hwnd;
+            Back = back;
+            Text = text;
+            BackLayout = backLayout;
+            Learn = learn;
+        }
+
+        // A key typed after it ('\b' for Backspace, '\0' for one that types nothing). False: the text isn't known any more.
+        public bool Typed(char c)
+        {
+            if (c == '\b')
+            {
+                if (After == "") return false;
+                After = After.Substring(0, After.Length - 1);
+                return true;
+            }
+            if (char.IsControl(c) || After.Length >= Most) return false;
+            After += c;
+            return true;
+        }
     }
 
-    void UndoFromMenu(IntPtr hwnd, string word)
+    // Called for every key the user presses, except Shift, Ctrl and the like.
+    void TrackLastFix(uint vk, uint sc)
     {
-        if (word == null || fixText != word || !fixIsUndo || fixHwnd != hwnd) return;   // typed or clicked meanwhile
-        fixUntil = Environment.TickCount + FixMs;
-        ApplyFix();
+        IntPtr fg = Win32.GetForegroundWindow();
+        if (lastFix == null || fg != lastFix.Hwnd) return;
+        bool ctrl = Win32.IsDown(0x11), alt = Win32.IsDown(0x12), altGr = Win32.IsDown(0xA5);
+        if (vk == 0x09 && alt && !ctrl) return;   // Alt+Tab
+        char c = Win32.IsDown(0x5B) || Win32.IsDown(0x5C) || (!altGr && (ctrl || alt)) ? '\0' :
+            vk == VK_BACK ? '\b' : vk == VK_SPACE ? ' ' :
+            Win32.CharOf(vk, sc, Win32.IsDown(0x10), altGr, Control.IsKeyLocked(Keys.CapsLock), Win32.LayoutOf(fg));
+        if (!lastFix.Typed(c)) lastFix = null;
+    }
+
+    void UndoFromMenu(LastFix fix)
+    {
+        if (fix == null || lastFix != fix) return;   // clicked meanwhile
+        lastFix = null;
+        fixText = null;
+        keyCount++;   // also cancels a word check still waiting to run
+        EndRun();
+        int error;
+        // After typing on, the language in use now is the right one.
+        if (fix.After == "") Win32.RequestLayout(fix.Hwnd, fix.BackLayout, out error);
+        Win32.Retype(fix.Text.Length + fix.After.Length, fix.Back + fix.After);
+        if (fix.Learn)
+        {
+            keepWords.UnionWith(KeepWordsOf(fix.Back));
+            SaveKeepWords();
+            if (refreshSettings != null) refreshSettings();
+        }
+        Log("smart switch " + curExe + ": fix undone from the menu" + (fix.Learn ? ", those words are on the never-change list now" : ""));
     }
 
     // The language picked is the user's choice: Poll remembers it like any other switch.
@@ -284,6 +336,11 @@ partial class AutoLangSwitcherContext
         check(OneWord(shai + ", ") == shai && OneWord("(hello).") == "hello" && OneWord(tsahal) == tsahal, "menu: the selected word, without the punctuation around it");
         check(OneWord(null) == null && OneWord("") == null && OneWord("two words") == null && OneWord("a,b") == null && OneWord("123") == null,
             "menu: nothing, several words or a number is not a word to add");
+        LastFix fix = new LastFix(IntPtr.Zero, "akuo ", "x ", IntPtr.Zero, true);
+        bool known = fix.Typed('a') && fix.Typed('b') && fix.Typed('\b') && fix.Typed(' ');
+        check(known && fix.After == "a ", "undo: what was typed after the fix is kept, Backspace too");
+        check(!fix.Typed('\r') && !fix.Typed('\0') && !new LastFix(IntPtr.Zero, "a", "b", IntPtr.Zero, true).Typed('\b'),
+            "undo: not after Enter, an arrow, or erasing into the fixed word");
         HashSet<string> set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "kept", "removed", "added" };
         string[] shown = { "kept", "removed" };
         check(string.Join(" ", AddedSince(set, shown).ToArray()) == "added", "My words: a word added while the Words tab is open isn't lost");
