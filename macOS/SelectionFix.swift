@@ -23,16 +23,21 @@ extension SmartSwitch {
                 else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), nothing in the selected text to change") }
                 return
             }
-            self.pasteOver(result.text, saved)
-            // Undone from the menu by erasing: not over line breaks, where apps differ, and only while the typing is followed.
-            let made = LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "")
-            let simple = t.count <= LastFix.most && !t.contains(where: { $0.isNewline || $0 == "\t" })
-            if simple { self.rememberFix(made) }
-            self.lastFix = simple && self.tap != nil ? made : nil
+            self.pasteFix(pid, t, result.text, saved, remember: true)
             InputSources.select(result.to.id)   // carry on typing in the language the text is in now
             self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), selected text (\(t.count) characters) " +
                          "changed to \(InputSources.name(result.to.id))")
         }
+    }
+
+    // pasteOver, for a change that Undo Fix in the menu can take back. `remember`: also later, with the word selected.
+    func pasteFix(_ pid: pid_t, _ text: String, _ changed: String, _ saved: [NSPasteboardItem], remember: Bool) {
+        pasteOver(changed, saved)
+        // Undone by erasing: not over line breaks, where apps differ, and only while the typing is followed.
+        let made = LastFix(pid: pid, back: text, text: changed, backSource: InputSources.currentID() ?? "")
+        let simple = text.count <= LastFix.most && !text.contains(where: { $0.isNewline || $0 == "\t" })
+        if simple && remember { rememberFix(made) }
+        lastFix = simple && tap != nil ? made : nil
     }
 
     // Puts `text` in the place of the selection with Command-V, then `saved` back on the clipboard.

@@ -251,9 +251,26 @@ final class ClickMenu: NSObject {
             if smart.tap == nil { smart.refreshLayouts() }
             smart.fixSelection(pid: pid, key: nil)
         }
+        let cases = NSMenu()
+        cases.autoenablesItems = false
+        func addCase(_ title: String, _ change: @escaping (String) -> String) {
+            add(cases, title, enabled: !off) { [weak self] in
+                if smart.tap == nil { smart.refreshLayouts() }
+                self?.changeCase(pid, change)
+            }
+        }
+        addCase("Caps Lock was on: hELLO becomes Hello", Self.swapCase)
+        addCase("Hello world. How are you?", Self.sentenceCase)
+        addCase("hello world") { $0.lowercased() }
+        addCase("HELLO WORLD") { $0.uppercased() }
+        addSubmenu(menu, "Fix Capital Letters", cases)
         add(menu, "Add Selected Word to My Words", enabled: !off) { [weak self] in
             if smart.tap == nil { smart.refreshLayouts() }
             self?.addSelectedWord(pid)
+        }
+        add(menu, "Never Change the Selected Word", enabled: !off) { [weak self] in
+            if smart.tap == nil { smart.refreshLayouts() }
+            self?.neverChangeSelected(pid)
         }
         menu.addItem(.separator())
 
@@ -339,6 +356,71 @@ final class ClickMenu: NSObject {
         }
     }
 
+    // A word this app has just changed goes back to what was typed: that is what must not be changed again.
+    func neverChangeSelected(_ pid: pid_t) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
+        let smart = app.smart
+        smart.copySelection { [weak self] text, saved, restore in
+            let back = SmartSwitch.unfixed(smart.recentFixes, text ?? "")
+            guard let self = self, let word = Self.keepWord(back ?? text),
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                restore()
+                self?.note("Select one word first")
+                return
+            }
+            if let b = back {
+                smart.pasteOver(b, saved)
+                smart.lastFix = nil
+            } else { restore() }
+            let added = !smart.keepWords.contains(word)
+            if added { smart.setKeepWords(word, keeping: smart.keepWords) }
+            if self.app.settingsWindow != nil { self.app.refreshSelectedTab() }
+            self.note("“\(word)” " + (added ? "won't be changed again" : "is already on the never-change list"))
+        }
+    }
+
+    // The single word in a selection, as the never-change list has it; nil for none, or more than one.
+    static func keepWord(_ text: String?) -> String? {
+        guard let t = text, t.count <= 100, t.split(whereSeparator: { $0.isWhitespace }).count == 1 else { return nil }
+        return SmartSwitch.keepWordsOf(t).first
+    }
+
+    func changeCase(_ pid: pid_t, _ change: @escaping (String) -> String) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
+        let smart = app.smart
+        smart.copySelection { [weak self] text, saved, restore in
+            let t = text ?? "", changed = change(t)
+            guard changed != t, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+                restore()
+                if t.isEmpty { self?.note("Select some text first") }
+                return
+            }
+            smart.pasteFix(pid, t, changed, saved, remember: false)
+            smart.app.log("menu: capital letters changed in the selected text (\(t.count) characters)")
+        }
+    }
+
+    static func swapCase(_ text: String) -> String {
+        text.map { $0.isUppercase ? $0.lowercased() : $0.uppercased() }.joined()
+    }
+
+    // Small letters, with a capital at the start of each line and sentence.
+    static func sentenceCase(_ text: String) -> String {
+        var out = ""
+        var start = true, ended = false   // ended: after a period, which only ends a sentence when a space follows (not "a.com")
+        for c in text.lowercased() {
+            if c.isLetter || c.isNumber {
+                out += start ? c.uppercased() : String(c)
+                start = false
+                ended = false
+                continue
+            }
+            if c == "." || c == "!" || c == "?" { ended = true } else if c.isNewline || (ended && c.isWhitespace) { start = true }
+            out.append(c)
+        }
+        return out
+    }
+
     // The single word in a selection, without the punctuation around it; nil for none, or more than one.
     static func oneWord(_ text: String?) -> String? {
         let around = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: SmartSwitch.wordEnders + "\"()\u{200E}\u{200F}"))
@@ -377,6 +459,11 @@ final class ClickMenu: NSObject {
         let shai = "\u{05E9}\u{05D9}", tsahal = "\u{05E6}\u{05D4}\"\u{05DC}"
         check(oneWord(shai + ", ") == shai && oneWord("(hello).") == "hello" && oneWord(tsahal) == tsahal,
               "menu: the selected word, without the punctuation around it")
+        check(keepWord(" akuo, ") == "akuo" && keepWord(",usv") == ",usv" && [nil, " ", "two words"].allSatisfy { keepWord($0) == nil },
+              "menu: the one word for the never-change list, as typed")
+        check(sentenceCase("hELLO wORLD. HOW? see a.COM\r\n\"yes\" 3.5 KG") == "Hello world. How? See a.com\r\n\"Yes\" 3.5 kg" && sentenceCase(shai) == shai,
+              "menu: a capital at the start of each sentence and line only")
+        check(swapCase("hELLO wORLD 1") == "Hello World 1", "menu: text typed with Caps Lock on")
         var fix = LastFix(pid: 0, back: "akuo ", text: "x ", backSource: "")
         steps = [fix.typed("a"), fix.typed("b"), fix.erased(), fix.typed(" ")]
         check(!steps.contains(false) && fix.after == "a ", "undo: what was typed after the fix is kept, Delete too")

@@ -27,16 +27,23 @@ partial class AutoLangSwitcherContext
                 else if (pressed) Win32.Tap(key.Vk, key.CtrlShift);   // nothing selected
                 return;
             }
-            if (!PasteOver(changed, saved)) return;
-            // Undone from the menu by erasing: not over line breaks, where programs differ, and only while the typing is followed.
-            LastFix made = new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd));
-            bool simple = text.Length <= LastFix.Most && text.IndexOfAny(new char[] { '\r', '\n', '\t' }) < 0;
-            if (simple) RememberFix(made);
-            lastFix = simple && keyHook != IntPtr.Zero ? made : null;
+            if (!PasteFix(hwnd, text, changed, saved, true)) return;
             int error;
             Win32.RequestLayout(hwnd, to, out error);   // carry on typing in the language the text is in now
             Log("smart switch " + curExe + ": " + how + ", selected text (" + text.Length + " characters) changed to " + Win32.LayoutName(to));
         });
+    }
+
+    // PasteOver, for a change that Undo fix in the menu can take back. `remember`: also later, with the word selected.
+    bool PasteFix(IntPtr hwnd, string text, string changed, DataObject saved, bool remember)
+    {
+        if (!PasteOver(changed, saved)) return false;
+        // Undone by erasing: not over line breaks, where programs differ, and only while the typing is followed.
+        LastFix made = new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd));
+        bool simple = text.Length <= LastFix.Most && text.IndexOfAny(new char[] { '\r', '\n', '\t' }) < 0;
+        if (simple && remember) RememberFix(made);
+        lastFix = simple && keyHook != IntPtr.Zero ? made : null;
+        return true;
     }
 
     // Puts `text` in the place of the selection with Ctrl+V, then `saved` back on the clipboard. False if it couldn't.

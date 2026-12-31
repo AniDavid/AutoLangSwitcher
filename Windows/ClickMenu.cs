@@ -157,9 +157,18 @@ partial class AutoLangSwitcherContext
             delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { FixSelection(hwnd, safe, false); }); }); });
         ToolStripMenuItem addItem = new ToolStripMenuItem("Add selected word to My words", null,
             delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { AddSelectedWord(hwnd, safe); }); }); });
-        fixItem.Enabled = addItem.Enabled = !off;
+        ToolStripMenuItem neverItem = new ToolStripMenuItem("Never change the selected word", null,
+            delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { NeverChangeSelected(hwnd, safe); }); }); });
+        ToolStripMenuItem caseItem = new ToolStripMenuItem("Fix capital letters");
+        AddCase(caseItem, hwnd, "Caps Lock was on: hELLO becomes Hello", SwapCase);
+        AddCase(caseItem, hwnd, "Hello world. How are you?", SentenceCase);
+        AddCase(caseItem, hwnd, "hello world", delegate(string s) { return s.ToLowerInvariant(); });
+        AddCase(caseItem, hwnd, "HELLO WORLD", delegate(string s) { return s.ToUpperInvariant(); });
+        fixItem.Enabled = caseItem.Enabled = addItem.Enabled = neverItem.Enabled = !off;
         menu.Items.Add(fixItem);
+        menu.Items.Add(caseItem);
         menu.Items.Add(addItem);
+        menu.Items.Add(neverItem);
         menu.Items.Add(new ToolStripSeparator());
 
         ToolStripMenuItem langs = new ToolStripMenuItem("Switch language");
@@ -179,6 +188,12 @@ partial class AutoLangSwitcherContext
         menu.Items.Add(here);
         menu.Items.Add(AppKeysMenu());
         return menu;
+    }
+
+    void AddCase(ToolStripMenuItem item, IntPtr hwnd, string label, Func<string, string> change)
+    {
+        item.DropDownItems.Add(new ToolStripMenuItem(label, null,
+            delegate { WhenInFront(hwnd, delegate { WithSafety(hwnd, delegate(bool safe) { ChangeCase(hwnd, safe, change); }); }); }));
     }
 
     static string Shorten(string text)
@@ -344,6 +359,72 @@ partial class AutoLangSwitcherContext
         });
     }
 
+    // A word this app has just changed goes back to what was typed: that is what must not be changed again.
+    void NeverChangeSelected(IntPtr hwnd, bool safe)
+    {
+        if (!safe || Win32.GetForegroundWindow() != hwnd) return;
+        CopySelection(delegate(string text, DataObject saved, Action restore)
+        {
+            string back = Unfixed(recentFixes, text ?? "");
+            string word = KeepWord(back ?? text);
+            if (word == null || Win32.GetForegroundWindow() != hwnd)
+            {
+                restore();
+                if (word == null) Note("Select one word first, then choose Never change.");
+                return;
+            }
+            if (back == null) restore();
+            else if (!PasteOver(back, saved)) return;
+            else lastFix = null;
+            bool added = keepWords.Add(word);
+            if (added) SaveKeepWords();
+            if (refreshSettings != null) refreshSettings();
+            Note("\"" + word + "\" " + (added ? "won't be changed again. To undo this: Settings, Words tab." : "is already on the never-change list."));
+        });
+    }
+
+    // The single word in a selection, as the never-change list has it; null for none, or more than one.
+    static string KeepWord(string text)
+    {
+        if (text == null || text.Length > 100) return null;
+        List<string> words = KeepWordsOf(text.Replace('\u00A0', ' '));
+        return words.Count == 1 ? words[0] : null;
+    }
+
+    void ChangeCase(IntPtr hwnd, bool safe, Func<string, string> change)
+    {
+        if (!safe || Win32.GetForegroundWindow() != hwnd) return;
+        CopySelection(delegate(string text, DataObject saved, Action restore)
+        {
+            string changed = change(text ?? "");
+            if (changed == (text ?? "") || Win32.GetForegroundWindow() != hwnd)
+            {
+                restore();
+                if (string.IsNullOrEmpty(text)) Note("Select some text first, then choose Fix capital letters.");
+                return;
+            }
+            if (PasteFix(hwnd, text, changed, saved, false)) Log("menu: capital letters changed in the selected text (" + text.Length + " characters)");
+        });
+    }
+
+    // Small letters, with a capital at the start of each line and sentence.
+    static string SentenceCase(string text)
+    {
+        char[] c = text.ToLowerInvariant().ToCharArray();
+        bool start = true, ended = false;   // ended: after a period, which only ends a sentence when a space follows (not "a.com")
+        for (int i = 0; i < c.Length; i++)
+        {
+            if (char.IsLetterOrDigit(c[i]))
+            {
+                if (start) c[i] = char.ToUpperInvariant(c[i]);
+                start = ended = false;
+            }
+            else if (c[i] == '.' || c[i] == '!' || c[i] == '?') ended = true;
+            else if (c[i] == '\r' || c[i] == '\n' || (ended && char.IsWhiteSpace(c[i]))) start = true;
+        }
+        return new string(c);
+    }
+
     // The single word in a selection, without the punctuation around it; null for none, or more than one.
     static string OneWord(string text)
     {
@@ -380,6 +461,10 @@ partial class AutoLangSwitcherContext
         check(OneWord(shai + ", ") == shai && OneWord("(hello).") == "hello" && OneWord(tsahal) == tsahal, "menu: the selected word, without the punctuation around it");
         check(OneWord(null) == null && OneWord("") == null && OneWord("two words") == null && OneWord("a,b") == null && OneWord("123") == null,
             "menu: nothing, several words or a number is not a word to add");
+        check(KeepWord(" akuo, ") == "akuo" && KeepWord(",usv") == ",usv" && KeepWord(null) == null && KeepWord(" ") == null && KeepWord("two words") == null,
+            "menu: the one word for the never-change list, as typed");
+        check(SentenceCase("hELLO wORLD. HOW? see a.COM\r\n\"yes\" 3.5 KG") == "Hello world. How? See a.com\r\n\"Yes\" 3.5 kg" && SentenceCase(shai) == shai,
+            "menu: a capital at the start of each sentence and line only");
         LastFix fix = new LastFix(IntPtr.Zero, "akuo ", "x ", IntPtr.Zero);
         bool known = fix.Typed('a') && fix.Typed('b') && fix.Typed('\b') && fix.Typed(' ');
         check(known && fix.After == "a ", "undo: what was typed after the fix is kept, Backspace too");

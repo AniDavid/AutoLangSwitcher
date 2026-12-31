@@ -610,7 +610,7 @@ partial class AutoLangSwitcherContext
             else if (tabs.SelectedTab == keysTab) fillKeys();
             else if (tabs.SelectedTab == fileTab) fillFile();
             else if (tabs.SelectedTab == logTab) fillLog();
-            else if (tabs.SelectedTab == wordsTab) fillMine();
+            else if (tabs.SelectedTab == wordsTab) { fillMine(); saveKeep(null, null); }
         };
         tabs.SelectedIndexChanged += delegate { reload(); };
         refreshSettings = reload;
