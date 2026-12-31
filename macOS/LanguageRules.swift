@@ -56,6 +56,7 @@ extension AppDelegate: NSMenuDelegate {
         }
         guard let table = [appsTable, sitesTable].compactMap({ $0 }).first(where: { $0.menu === menu }) else { return }
         menuTable = table
+        clickMenu.menuApps = nil
         let sites = table === sitesTable
         menu.removeAllItems()
         let clicked = table.clickedRow
@@ -63,7 +64,11 @@ extension AppDelegate: NSMenuDelegate {
             table.selectRowIndexes(IndexSet(integer: clicked), byExtendingSelection: false)
         }
         let apps = selectedApps()
-        if apps.isEmpty { return }
+        if !apps.isEmpty { fillRulesMenu(menu, apps, sites: sites) }
+    }
+
+    // Also a submenu of the Control + right-click menu (ClickMenu.swift).
+    func fillRulesMenu(_ menu: NSMenu, _ apps: [String], sites: Bool) {
         // Lock to > and Start in >, each with the enabled input sources and None; ticks show what the apps have now.
         for lock in [true, false] {
             let rules = lock ? locks : starts
@@ -160,6 +165,7 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func selectedApps() -> [String] {
+        if let apps = clickMenu.menuApps { return apps }
         guard let table = menuTable ?? appsTable else { return [] }
         let list = rows(table)
         return table.selectedRowIndexes.filter { $0 < list.count }.map { list[$0].app }

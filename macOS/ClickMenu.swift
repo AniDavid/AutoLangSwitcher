@@ -1,0 +1,283 @@
+// Control + right-click in any app: this app's own menu, at the pointer, for the app in front, as in Windows/ClickMenu.cs.
+// A plain right-click, or one with other keys held, is never touched. Needs the Accessibility permission, but doesn't ask
+// for it by itself: only ticking the box on the General tab does. Saved in the app's preferences: "clickMenu".
+
+import Cocoa
+import Carbon
+
+private func clickMenuTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent,
+                                  info: UnsafeMutableRawPointer?) -> Unmanaged<CGEvent>? {
+    guard let info = info else { return Unmanaged.passUnretained(event) }
+    let me = Unmanaged<ClickMenu>.fromOpaque(info).takeUnretainedValue()
+    return me.handle(type, event) ? nil : Unmanaged.passUnretained(event)   // the tap runs on the main run loop
+}
+
+// Decides which clicks are this app's. No macOS calls, so the self-test can run it.
+struct ClickGate {
+    var held = false   // the button went down for the menu: its release is kept from the app too
+
+    // Returns true to keep the click from the app in front. `usable`: is there an app the menu can be for?
+    mutating func down(_ flags: CGEventFlags, paused: Bool, usable: Bool) -> Bool {
+        held = !paused && usable && flags.intersection([.maskControl, .maskCommand, .maskAlternate, .maskShift]) == .maskControl
+        return held
+    }
+
+    mutating func up() -> Bool {
+        defer { held = false }
+        return held
+    }
+}
+
+final class ClickMenu: NSObject {
+    static let undoTime = 60.0   // how long after a fix the menu can undo it (the fix key: 10 seconds)
+
+    unowned let app: AppDelegate
+    var on = true
+    var tap: CFMachPort?
+    var waitingForAccess = false
+    var gate = ClickGate()
+    var isOpen = false
+    var menuApps: [String]?              // the app (or website) the open menu is for, see selectedApps()
+    var actions: [() -> Void] = []       // of the items made here, by tag
+    var chosen: (() -> Void)?
+
+    init(app: AppDelegate) { self.app = app }
+
+    func load() {
+        on = UserDefaults.standard.object(forKey: "clickMenu") as? Bool ?? true
+        update()
+    }
+
+    func setOn(_ value: Bool) {
+        on = value
+        UserDefaults.standard.set(on, forKey: "clickMenu")
+        if on, !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": !app.askedForAccess] as CFDictionary) {
+            app.askedForAccess = true   // macOS shows its own request, once
+            app.log("the Control + right-click menu is waiting for the Accessibility permission (System Settings > Privacy & Security > Accessibility)")
+        }
+        update()
+    }
+
+    // MARK: The mouse
+
+    // Starts or stops the event tap, as needed.
+    func update() {
+        guard on else {
+            stop()
+            return
+        }
+        guard tap == nil, !waitingForAccess else { return }
+        guard AXIsProcessTrusted() else {
+            waitingForAccess = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                self?.waitingForAccess = false
+                self?.update()
+            }
+            return
+        }
+        let mask = CGEventMask(1) << CGEventMask(CGEventType.rightMouseDown.rawValue) | CGEventMask(1) << CGEventMask(CGEventType.rightMouseUp.rawValue)
+        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: clickMenuTapCallback,
+                                        userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+            app.log("Control + right-click menu FAILED to start (no event tap)")
+            return
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+        tap = t
+    }
+
+    // The tap made last is asked first, and this one must be: smart switch forgets the fix that can be undone on every
+    // click it sees.
+    func moveFirst() {
+        guard tap != nil else { return }
+        stop()
+        update()
+    }
+
+    func stop() {
+        guard let t = tap else { return }
+        CGEvent.tapEnable(tap: t, enable: false)
+        CFMachPortInvalidate(t)
+        tap = nil
+        gate = ClickGate()
+    }
+
+    // Returns true to swallow the event.
+    func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            gate = ClickGate()
+            if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+            return false
+        }
+        if type == .rightMouseDown { return gate.down(event.flags, paused: app.paused, usable: !isOpen && app.currentApp != nil) }
+        guard gate.up() else { return false }
+        DispatchQueue.main.async { self.show() }
+        return true
+    }
+
+    // MARK: The menu
+
+    func show() {
+        guard !isOpen, let front = NSWorkspace.shared.frontmostApplication, let current = app.currentApp else { return }
+        let pid = front.processIdentifier
+        let menu = make(pid, app.browser != nil ? app.browserSite ?? current : current)
+        chosen = nil
+        isOpen = true
+        // Returns when the menu has closed.
+        let picked = menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        isOpen = false
+        if !picked {   // maybe closed by a click in the app, which may have moved its cursor
+            app.smart.endRun()
+            app.smart.setFix(nil)
+        }
+        DispatchQueue.main.async {   // after the action of the item, which may still be on its way
+            let run = self.chosen
+            self.chosen = nil
+            self.menuApps = nil
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { run?() }
+        }
+    }
+
+    private func make(_ pid: pid_t, _ key: String) -> NSMenu {
+        let smart = app.smart
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        actions = []
+        let undo = undoWord(pid)
+        add(menu, undo.map { "Undo fix: put “\(Self.shorten($0))” back" } ?? "Undo Fix", enabled: undo != nil) { [weak self] in
+            guard let self = self, let word = undo, self.undoWord(pid) == word else { return }   // typed or clicked meanwhile
+            smart.fixUntil = Date().addingTimeInterval(SmartSwitch.fixTime)
+            smart.applyFix()
+        }
+        // Reading the selection means Command-C: not where smart switch is off, as on Windows.
+        let off = smart.isOffHere()
+        add(menu, "Fix Selected Text", enabled: !off) {
+            if smart.tap == nil { smart.refreshLayouts() }
+            smart.fixSelection(pid: pid, key: nil)
+        }
+        add(menu, "Add Selected Word to My Words", enabled: !off) { [weak self] in
+            if smart.tap == nil { smart.refreshLayouts() }
+            self?.addSelectedWord(pid)
+        }
+        menu.addItem(.separator())
+
+        let langs = NSMenu()
+        langs.autoenablesItems = false
+        let now = app.expected ?? InputSources.currentID()
+        for layout in SmartSwitch.keyboardLayouts() {
+            let item = add(langs, InputSources.name(layout.id), enabled: true) { [weak self] in
+                // The user's choice: remembered like any other switch. An automatic one still being checked must not undo it.
+                self?.app.expected = nil
+                self?.app.failedSource = nil
+                _ = InputSources.select(layout.id)
+            }
+            item.state = layout.id == now ? .on : .off
+        }
+        addSubmenu(menu, "Switch Input Source", langs)
+
+        menuApps = [key]
+        let rules = NSMenu()
+        app.fillRulesMenu(rules, [key], sites: Browsers.isSite(key))
+        addSubmenu(menu, app.displayName(key), rules)
+        let keys = NSMenu()
+        app.fillAppKeysMenu(keys)
+        addSubmenu(menu, "App keys", keys)
+        return menu
+    }
+
+    @discardableResult
+    private func add(_ menu: NSMenu, _ title: String, enabled: Bool, _ action: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(itemChosen(_:)), keyEquivalent: "")
+        item.target = self
+        item.tag = actions.count
+        item.isEnabled = enabled
+        actions.append(action)
+        menu.addItem(item)
+        return item
+    }
+
+    private func addSubmenu(_ menu: NSMenu, _ title: String, _ sub: NSMenu) {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = sub
+        menu.addItem(item)
+    }
+
+    // Only noted: it runs once the menu is gone (see show).
+    @objc func itemChosen(_ item: NSMenuItem) { chosen = actions[item.tag] }
+
+    static func shorten(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        return t.count > 30 ? String(t.prefix(30)) + "…" : t
+    }
+
+    // MARK: What the items do
+
+    // The words the last fix in this app can put back.
+    func undoWord(_ pid: pid_t) -> String? {
+        let smart = app.smart
+        guard smart.fixIsUndo, smart.fixPid == pid,
+              Date() < smart.fixUntil.addingTimeInterval(Self.undoTime - SmartSwitch.fixTime) else { return nil }
+        return smart.fixText
+    }
+
+    func addSelectedWord(_ pid: pid_t) {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return }
+        app.smart.copySelection { [weak self] text, _, restore in
+            restore()
+            guard let self = self else { return }
+            guard let word = Self.oneWord(text) else {
+                self.note("Select one word first")
+                return
+            }
+            let added = self.app.smart.addMyWord(word)
+            if self.app.settingsWindow != nil { self.app.refreshSelectedTab() }
+            self.note("“\(word)” " + (added ? "was added to My words" : "is already in My words"))
+        }
+    }
+
+    // The single word in a selection, without the punctuation around it; nil for none, or more than one.
+    static func oneWord(_ text: String?) -> String? {
+        let around = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: SmartSwitch.wordEnders + "\"()\u{200E}\u{200F}"))
+        let word = (text ?? "").trimmingCharacters(in: around)
+        guard word.count <= 50, word.contains(where: { $0.isLetter }),
+              !word.contains(where: { $0.isWhitespace || $0 == "," }) else { return nil }   // My words is split at commas
+        return word
+    }
+
+    // A few words next to the menu bar icon, for a moment.
+    func note(_ text: String) {
+        guard let button = app.statusItem?.button else { return }
+        let title = " " + text
+        button.title = title
+        button.imagePosition = .imageLeft
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { if button.title == title { button.title = "" } }
+    }
+
+    // MARK: Self-test
+
+    static func selfTest() -> Int32 {
+        var fails: Int32 = 0
+        func check(_ ok: Bool, _ what: String) {
+            print((ok ? "ok    " : "FAIL  ") + what)
+            if !ok { fails += 1 }
+        }
+        var g = ClickGate()
+        var steps = [g.down(.maskControl, paused: false, usable: true), g.up(), !g.up()]
+        check(!steps.contains(false), "menu: Control + right-click opens it once, and the app sees neither press nor release")
+        steps = [!g.down([], paused: false, usable: true), !g.up()]
+        check(!steps.contains(false), "menu: a plain right-click is left alone")
+        steps = [CGEventFlags.maskShift, .maskAlternate, .maskCommand].map { !g.down([.maskControl, $0], paused: false, usable: true) }
+        check(!steps.contains(false), "menu: with Shift, Option or Command held too, the click is left alone")
+        steps = [!g.down(.maskControl, paused: true, usable: true), !g.down(.maskControl, paused: false, usable: false), !g.up()]
+        check(!steps.contains(false), "menu: paused, or with no app to be for, the click is left alone")
+        let shai = "\u{05E9}\u{05D9}", tsahal = "\u{05E6}\u{05D4}\"\u{05DC}"
+        check(oneWord(shai + ", ") == shai && oneWord("(hello).") == "hello" && oneWord(tsahal) == tsahal,
+              "menu: the selected word, without the punctuation around it")
+        check([nil, "", "two words", "a,b", "123"].allSatisfy { oneWord($0) == nil }, "menu: nothing, several words or a number is not a word to add")
+        return fails
+    }
+}
+
+extension AppDelegate {
+    @objc func clickMenuBoxClicked(_ sender: NSButton) { clickMenu.setOn(sender.state == .on) }
+}

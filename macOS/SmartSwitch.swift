@@ -57,6 +57,7 @@ final class SmartSwitch {
     // The last word ended (and what ended it), for the fix key when no fix is waiting ("force fix").
     var lastWord: (word: TypedWord, ender: String, pid: pid_t)?
     var fixUntil = Date.distantPast
+    static let fixTime = 10.0   // seconds a fix (or its undo) waits for the fix key
     var returnDeadline = Date.distantPast   // a fix made inside the tap after this is dropped
     // Words never to change (lower case): the ones whose fix the user undid, plus any the user added.
     var keepWords = Set<String>()
@@ -105,8 +106,19 @@ final class SmartSwitch {
 
     var myWordsText: String { Self.myWords.sorted().joined(separator: "\n") }
 
-    func setMyWords(_ text: String) {
-        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() })
+    func setMyWords(_ text: String, keeping: Set<String> = []) {
+        Self.myWords = Set(text.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { $0.lowercased() }).union(keeping)
+        saveMyWords()
+    }
+
+    // False if it was there already.
+    func addMyWord(_ word: String) -> Bool {
+        let added = Self.myWords.insert(word.lowercased()).inserted
+        if added { saveMyWords() }
+        return added
+    }
+
+    private func saveMyWords() {
         UserDefaults.standard.set(Self.myWords.sorted(), forKey: "smartSwitchMyWords")
     }
 
@@ -209,6 +221,7 @@ final class SmartSwitch {
         _ = spellersReady()   // load them soon: a word ended with Return is checked inside the tap
         app.log("smart switch on")
         app.appKeys.moveFirst()
+        app.clickMenu.moveFirst()
     }
 
     func stop() {
@@ -246,6 +259,7 @@ final class SmartSwitch {
             return false
         }
         if event.getIntegerValueField(.eventSourceUserData) == Self.marker { return false }
+        if app.clickMenu.isOpen { return false }   // choosing from this app's own menu
         if type != .keyDown {
             endRun()       // a click may have moved the cursor
             saved = nil    // shortcut: any click, even on the Dock; telling where it landed needs the window list
@@ -272,7 +286,7 @@ final class SmartSwitch {
             // Nothing typed just now (a click, Shift+arrows or Command-A clears that): change the selected text,
             // if any (SelectionFix.swift). The key is held back, and sent on when nothing is selected.
             if on, !app.paused, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier {
-                DispatchQueue.main.async { self.fixSelection(pid: pid, code: code, flags: flags) }
+                DispatchQueue.main.async { self.fixSelection(pid: pid, key: (code, flags)) }
                 return true
             }
         }
@@ -538,7 +552,7 @@ final class SmartSwitch {
     // A pending fix for 10 seconds, with an optional hint next to the menu bar icon.
     func setFix(_ text: String?, hint: String? = nil) {
         fixText = text
-        if text != nil { fixUntil = Date().addingTimeInterval(10) }
+        if text != nil { fixUntil = Date().addingTimeInterval(Self.fixTime) }
         if let button = app.statusItem?.button {
             button.title = hint.map { " " + $0 } ?? ""
             button.imagePosition = .imageLeft

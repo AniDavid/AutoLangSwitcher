@@ -6,11 +6,40 @@ import Carbon
 // clipboard's own content is restored afterwards. Nothing selected: the key goes on to the app as usual.
 // The same conversion is the "Fix Keyboard Language" item of the Services menu (right-click on selected text).
 extension SmartSwitch {
-    func fixSelection(pid: pid_t, code: UInt16, flags: CGEventFlags) {
+    // `key`: the fix key that was pressed, which goes on to the app when nothing is selected; nil from the menu.
+    func fixSelection(pid: pid_t, key: (code: UInt16, flags: CGEventFlags)?) {
+        func passOn() { if let k = key { Self.post(k.code, k.flags) } }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else {
-            Self.post(code, flags)
+            passOn()
             return
         }
+        let how = key == nil ? "menu" : "\(fixKeyName) pressed"
+        copySelection { text, saved, restore in
+            let board = NSPasteboard.general
+            let current = self.layouts.first { $0.id == InputSources.currentID() }
+            guard let t = text, !t.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                  let result = Self.convertSelection(t, self.layouts, current: current) else {
+                restore()
+                if text?.isEmpty ?? true { passOn() }   // nothing selected
+                else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), nothing in the selected text to change") }
+                return
+            }
+            board.clearContents()
+            board.setString(result.text, forType: .string)
+            let ours = board.changeCount
+            Self.post(self.commandKey("v", kVK_ANSI_V), .maskCommand)
+            InputSources.select(result.to.id)   // carry on typing in the language the text is in now
+            self.app.log("smart switch \(self.app.currentApp ?? "?"): \(how), selected text (\(t.count) characters) " +
+                         "changed to \(InputSources.name(result.to.id))")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {   // after the app has pasted
+                if board.changeCount == ours { Self.restoreClipboard(board, saved) }   // else something newer was copied
+            }
+        }
+    }
+
+    // Reads the selected text with Command-C: nil when nothing is selected. `then` also gets the clipboard as it was, and
+    // a function that puts it back.
+    func copySelection(_ then: @escaping (String?, [NSPasteboardItem], @escaping () -> Void) -> Void) {
         let board = NSPasteboard.general
         guard let saved = Self.saveClipboard(board) else {
             app.log("smart switch \(app.currentApp ?? "?"): the clipboard could not be read, selected text left alone")
@@ -25,24 +54,7 @@ extension SmartSwitch {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { poll() }
                 return
             }
-            let current = self.layouts.first { $0.id == InputSources.currentID() }
-            guard let t = text, !t.isEmpty, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                  let result = Self.convertSelection(t, self.layouts, current: current) else {
-                if board.changeCount != count { Self.restoreClipboard(board, saved) }
-                if text?.isEmpty ?? true { Self.post(code, flags) }   // nothing selected
-                else { self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, nothing in the selected text to change") }
-                return
-            }
-            board.clearContents()
-            board.setString(result.text, forType: .string)
-            let ours = board.changeCount
-            Self.post(self.commandKey("v", kVK_ANSI_V), .maskCommand)
-            InputSources.select(result.to.id)   // carry on typing in the language the text is in now
-            self.app.log("smart switch \(self.app.currentApp ?? "?"): \(self.fixKeyName) pressed, selected text (\(t.count) characters) " +
-                         "changed to \(InputSources.name(result.to.id))")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {   // after the app has pasted
-                if board.changeCount == ours { Self.restoreClipboard(board, saved) }   // else something newer was copied
-            }
+            then(text, saved) { if board.changeCount != count { Self.restoreClipboard(board, saved) } }
         }
         poll()
     }

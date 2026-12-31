@@ -190,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var keepView: NSTextView?
     var keepShown = Set<String>()   // the words keepView was filled with
     var myWordsView: NSTextView?
+    var myShown = Set<String>()     // the same for myWordsView
     var offView: NSTextView?
     var appKeysView: AppKeysView?
 
@@ -202,6 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var smart = SmartSwitch(app: self)
     lazy var appKeys = AppKeys(app: self)
     lazy var niqqud = NiqqudChart(app: self)
+    lazy var clickMenu = ClickMenu(app: self)
 
     func launchAgentURL(_ label: String) -> URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -234,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         smart.load()
         appKeys.load()
         niqqud.load()
+        clickMenu.load()
         startUpdateChecks()
         loadRules()
         sitesOn = UserDefaults.standard.object(forKey: Self.sitesKey) as? Bool ?? true
@@ -680,7 +683,9 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         case "General":
             loginBox?.state = loginEnabled ? .on : .off
         // Not while the box is being edited.
-        case "Words": if settingsWindow?.firstResponder !== keepView { showKeepWords() }   // a fix undone since adds words
+        case "Words":   // a fix undone since, or the Control + right-click menu, adds words
+            if settingsWindow?.firstResponder !== keepView { showKeepWords() }
+            if settingsWindow?.firstResponder !== myWordsView { showMyWords() }
         case "Smart switch off": if settingsWindow?.firstResponder !== offView { offView?.string = smart.offAppsText }
         case "App keys": appKeysView?.refresh()
         case "Saved list": fillSavedList()
@@ -926,12 +931,14 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
                              target: self, action: #selector(sitesBoxClicked(_:)))
         sites.state = sitesOn ? .on : .off
         sitesBox = sites
+        let menu = NSButton(checkboxWithTitle: "Show this app's menu on Control + right-click", target: self, action: #selector(clickMenuBoxClicked(_:)))
+        menu.state = clickMenu.on ? .on : .off
         let caps = NSButton(checkboxWithTitle: "Show an orange A next to the text cursor while Caps Lock is on",
                             target: self, action: #selector(capsBadgeBoxClicked(_:)))
         caps.state = capsBadgeOn ? .on : .off
         let updates = NSButton(checkboxWithTitle: "Check for updates once a day", target: self, action: #selector(updatesBoxClicked(_:)))
         updates.state = UserDefaults.standard.object(forKey: Self.updateKey) as? Bool ?? true ? .on : .off
-        let stack = NSStackView(views: [pause, login, updates, caps, sites, smartOn, smartGroup])
+        let stack = NSStackView(views: [pause, login, updates, caps, sites, menu, smartOn, smartGroup])
         let withChart = Set(SmartSwitch.keyboardLayouts().filter { !NiqqudChart.marks($0).isEmpty }.map(NiqqudChart.chartLang))
         var row = 4   // after the Caps Lock one
         for (i, chart) in NiqqudChart.charts.enumerated() where withChart.contains(chart.lang) {
@@ -995,8 +1002,13 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
         // Words added by an undo since the box was filled aren't in it: keep them.
         smart.setKeepWords(keepView?.string ?? "", keeping: smart.keepWords.subtracting(keepShown))
         showKeepWords()
-        smart.setMyWords(myWordsView?.string ?? "")
+        smart.setMyWords(myWordsView?.string ?? "", keeping: SmartSwitch.myWords.subtracting(myShown))
+        showMyWords()
+    }
+
+    func showMyWords() {
         myWordsView?.string = smart.myWordsText
+        myShown = SmartSwitch.myWords
     }
 
     func textDidEndEditing(_ note: Notification) {
@@ -1022,7 +1034,7 @@ extension AppDelegate: NSTableViewDataSource, NSTableViewDelegate, NSTabViewDele
                                                    "Write each word in its own language's letters; one list serves all your keyboards. " +
                                                    "They are left alone, and fixed when typed on the wrong keyboard. One per line.")
         myWordsView = myText
-        myText.string = smart.myWordsText
+        showMyWords()
         let (keepTitle, keepScroll, keepText) = wordList("Never change these words, written as they come out when typed. " +
                                                          "A word goes here when you undo its fix.")
         keepView = keepText
@@ -1528,7 +1540,7 @@ extension AppDelegate {
     static func launch() {
         let app = NSApplication.shared
         if CommandLine.arguments.contains("--selftest") { exit(SmartSwitch.selfTest() + AppDelegate.ruleSelfTest() + Browsers.selfTest() + CapsBadge.selfTest()
-                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest() + AppDelegate.helpSelfTest()) }
+                                                                       + AppKeys.selfTest() + NiqqudChart.selfTest() + AppDelegate.updateSelfTest() + AppDelegate.helpSelfTest() + ClickMenu.selfTest()) }
         let args = CommandLine.arguments
         if args.count == 3, args[1] == "--help-page" {
             do { try AppDelegate.saveHelpPage(to: args[2]) } catch {
