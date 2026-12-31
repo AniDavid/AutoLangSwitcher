@@ -109,20 +109,41 @@ partial class AutoLangSwitcherContext
     bool HasClickMenu()
     {
         IntPtr root = RootAtPointer();
-        if (root == IntPtr.Zero || IsIgnored(root)) return false;
-        string exe = Win32.ResolveExe(root);
-        return exe != null && (exe != "explorer.exe" || Win32.ClassNameOf(root) == "CabinetWClass");
+        string exe = root == IntPtr.Zero ? null : Win32.ResolveExe(root);
+        bool usable = exe != null && !IsIgnored(root) && (exe != "explorer.exe" || Win32.ClassNameOf(root) == "CabinetWClass");
+        Log("menu: Ctrl + right-click on " + exe + " (" + Win32.ClassNameOf(root) + ")" + (usable ? "" : ", not a program's window"));
+        return usable;
     }
 
     // ---------------------------------------------------------------- The menu
     void ShowClickMenu()
     {
         IntPtr root = RootAtPointer();
-        if (Win32.RootOf(Win32.GetForegroundWindow()) != root) Win32.BringToFront(root);
-        IntPtr hwnd = Win32.GetForegroundWindow();   // a dialog, when the clicked window has one open
-        OnForeground(hwnd);
-        if (Win32.RootOf(hwnd) != curHwnd || curApp == null) return;
+        bool overlay = Win32.IsNoActivate(root);   // then the menu is for the program in front
+        if (!overlay && Win32.RootOf(Win32.GetForegroundWindow()) != root) Win32.BringToFront(root);
+        // Another program's window can take a moment to come to the front.
+        int start = Environment.TickCount;
+        Func<bool> tryOpen = delegate
+        {
+            IntPtr hwnd = Win32.GetForegroundWindow();   // a dialog, when the clicked window has one open
+            if (hwnd != IntPtr.Zero && (overlay || Win32.RootOf(hwnd) == root || Win32.ProcessIdOf(hwnd) == Win32.ProcessIdOf(root)))
+            {
+                OnForeground(hwnd);
+                if (Win32.RootOf(hwnd) == curHwnd && curApp != null) { OpenClickMenu(hwnd); return true; }
+            }
+            if (Environment.TickCount - start < 500) return false;
+            Log("menu: FAILED to open, in front is " + Win32.ResolveExe(hwnd) + " (" + Win32.ClassNameOf(hwnd) + ")");
+            return true;
+        };
+        if (tryOpen()) return;
+        Timer wait = new Timer();
+        wait.Interval = 30;
+        wait.Tick += delegate { if (wait.Enabled && tryOpen()) { wait.Stop(); wait.Dispose(); } };
+        wait.Start();
+    }
 
+    void OpenClickMenu(IntPtr hwnd)
+    {
         if (clickMenu != null) clickMenu.Dispose();
         ContextMenuStrip menu = clickMenu = MakeClickMenu(hwnd);
         menu.Closed += delegate(object sender, ToolStripDropDownClosedEventArgs e)
