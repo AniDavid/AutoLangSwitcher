@@ -588,7 +588,7 @@ final class SmartSwitch {
         lastWord = nil
         lastFix = nil
         if !fixIsUndo {
-            let made = LastFix(pid: fixPid, back: fixBack, text: text, backSource: fixBackSource, learn: !fixForced)
+            let made = LastFix(pid: fixPid, back: fixBack, text: text, backSource: fixBackSource)
             rememberFix(made)
             if thenReturn == nil { lastFix = made }
         }

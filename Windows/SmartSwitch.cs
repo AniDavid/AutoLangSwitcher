@@ -774,7 +774,7 @@ partial class AutoLangSwitcherContext
         lastFix = null;
         if (!fixIsUndo)
         {
-            LastFix made = new LastFix(fixHwnd, fixBack, text, fixBackLayout, !fixForced);
+            LastFix made = new LastFix(fixHwnd, fixBack, text, fixBackLayout);
             RememberFix(made);
             if (thenKey == 0) lastFix = made;
         }

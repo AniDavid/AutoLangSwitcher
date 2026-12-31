@@ -35,15 +35,13 @@ struct LastFix {
     let pid: pid_t
     let back: String, text: String   // the words as they were, and as fixed
     let backSource: String
-    let learn: Bool                  // made by itself: undone words go on the never-change list
     var after = ""
 
-    init(pid: pid_t, back: String, text: String, backSource: String, learn: Bool) {
+    init(pid: pid_t, back: String, text: String, backSource: String) {
         self.pid = pid
         self.back = back
         self.text = text
         self.backSource = backSource
-        self.learn = learn
     }
 
     mutating func erased() -> Bool { after.popLast() != nil }
@@ -76,18 +74,13 @@ extension SmartSwitch {
         if !known { lastFix = nil }
     }
 
-    func neverChange(_ words: String) {
-        setKeepWords(keepWordsText + "\n" + words)
-        if app.settingsWindow != nil { app.refreshSelectedTab() }
-    }
-
     func rememberFix(_ fix: LastFix) {
         recentFixes.insert(fix, at: 0)
         if recentFixes.count > 50 { recentFixes.removeLast() }
     }
 
     // What a fixed text, or one word of it, was before; nil if it isn't one. Spaces around it stay.
-    static func unfixed(_ fixes: [LastFix], _ selected: String) -> (text: String, learn: Bool)? {
+    static func unfixed(_ fixes: [LastFix], _ selected: String) -> String? {
         let text = selected.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let place = selected.range(of: text, options: .literal) else { return nil }
         for fix in fixes {
@@ -100,7 +93,7 @@ extension SmartSwitch {
                     if back != nil { break }
                 }
             }
-            if let b = back { return (selected.replacingCharacters(in: place, with: b), fix.learn) }
+            if let b = back { return selected.replacingCharacters(in: place, with: b) }
         }
         return nil
     }
@@ -119,6 +112,7 @@ extension SmartSwitch {
         return status == noErr && dead != 0
     }
 
+    // Only puts the word back. Unlike an undo with the fix key, it doesn't go on the never-change list.
     func undoLastFix() {
         guard let fix = lastFix else { return }   // clicked meanwhile
         keyCount += 1   // also cancels a word check still waiting to run
@@ -128,8 +122,7 @@ extension SmartSwitch {
         // After typing on, the input source in use now is the right one.
         if fix.after.isEmpty { InputSources.select(fix.backSource) }
         Self.retype(erase: fix.text.count + fix.after.count, text: fix.back + fix.after)
-        if fix.learn { neverChange(fix.back) }
-        app.log("smart switch \(app.currentApp ?? "?"): fix undone from the menu" + (fix.learn ? ", those words are on the never-change list now" : ""))
+        app.log("smart switch \(app.currentApp ?? "?"): fix undone from the menu")
     }
 }
 
@@ -326,10 +319,8 @@ final class ClickMenu: NSObject {
                 self?.note("Select a fixed word first")
                 return
             }
-            smart.pasteOver(back.text, saved)
-            if back.learn { smart.neverChange(back.text) }
-            smart.app.log("smart switch \(smart.app.currentApp ?? "?"): fix of the selected text undone from the menu" +
-                          (back.learn ? ", those words are on the never-change list now" : ""))
+            smart.pasteOver(back, saved)
+            smart.app.log("smart switch \(smart.app.currentApp ?? "?"): fix of the selected text undone from the menu")
         }
     }
 
@@ -386,15 +377,15 @@ final class ClickMenu: NSObject {
         let shai = "\u{05E9}\u{05D9}", tsahal = "\u{05E6}\u{05D4}\"\u{05DC}"
         check(oneWord(shai + ", ") == shai && oneWord("(hello).") == "hello" && oneWord(tsahal) == tsahal,
               "menu: the selected word, without the punctuation around it")
-        var fix = LastFix(pid: 0, back: "akuo ", text: "x ", backSource: "", learn: true)
+        var fix = LastFix(pid: 0, back: "akuo ", text: "x ", backSource: "")
         steps = [fix.typed("a"), fix.typed("b"), fix.erased(), fix.typed(" ")]
         check(!steps.contains(false) && fix.after == "a ", "undo: what was typed after the fix is kept, Delete too")
-        var fresh = LastFix(pid: 0, back: "a", text: "b", backSource: "", learn: true)
+        var fresh = LastFix(pid: 0, back: "a", text: "b", backSource: "")
         steps = [!fix.typed("\r"), !fix.typed(nil), !fresh.erased()]
         check(!steps.contains(false), "undo: not after Return, an arrow, or erasing into the fixed word")
-        let fixes = [LastFix(pid: 0, back: "vhh akuo, ", text: "HI SHALOM, ", backSource: "", learn: true),
-                     LastFix(pid: 0, back: "ch, ", text: "BYT ", backSource: "", learn: false)]
-        func undone(_ s: String) -> String? { SmartSwitch.unfixed(fixes, s)?.text }
+        let fixes = [LastFix(pid: 0, back: "vhh akuo, ", text: "HI SHALOM, ", backSource: ""),
+                     LastFix(pid: 0, back: "ch, ", text: "BYT ", backSource: "")]
+        func undone(_ s: String) -> String? { SmartSwitch.unfixed(fixes, s) }
         check(undone("SHALOM") == "akuo" && undone("HI ") == "vhh " && undone("HI SHALOM,") == "vhh akuo,",
               "undo: a selected word that was fixed becomes what was typed")
         check(undone("BYT") == "ch," && undone("other") == nil && undone(" ") == nil,

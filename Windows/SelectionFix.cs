@@ -29,7 +29,7 @@ partial class AutoLangSwitcherContext
             }
             if (!PasteOver(changed, saved)) return;
             // Undone from the menu by erasing: not over line breaks, where programs differ, and only while the typing is followed.
-            LastFix made = new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd), false);
+            LastFix made = new LastFix(hwnd, text, changed, Win32.LayoutOf(hwnd));
             bool simple = text.Length <= LastFix.Most && text.IndexOfAny(new char[] { '\r', '\n', '\t' }) < 0;
             if (simple) RememberFix(made);
             lastFix = simple && keyHook != IntPtr.Zero ? made : null;

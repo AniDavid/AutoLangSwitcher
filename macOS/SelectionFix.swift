@@ -25,7 +25,7 @@ extension SmartSwitch {
             }
             self.pasteOver(result.text, saved)
             // Undone from the menu by erasing: not over line breaks, where apps differ, and only while the typing is followed.
-            let made = LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "", learn: false)
+            let made = LastFix(pid: pid, back: t, text: result.text, backSource: current?.id ?? "")
             let simple = t.count <= LastFix.most && !t.contains(where: { $0.isNewline || $0 == "\t" })
             if simple { self.rememberFix(made) }
             self.lastFix = simple && self.tap != nil ? made : nil
